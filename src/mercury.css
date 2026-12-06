@@ -271,7 +271,7 @@
 /* ---------- 8. Dashboard ---------- */
 .m-greet { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
 .m-greet__title { min-width: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; color: var(--text-1); text-wrap: balance; }
-.m-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.m-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
 .m-top + .m-stats { margin-top: 14px; }
 
 /* Net worth: the one big figure. Semibold and tight, solid ink, cents a step quieter. */
