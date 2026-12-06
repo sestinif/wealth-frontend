@@ -4,8 +4,8 @@ import { buildComparison, RANGES } from '../utils/history';
 import { formatDay, formatDayLong, pctText, TOOLTIP_STYLE, TOOLTIP_LABEL_STYLE, TOOLTIP_ITEM_STYLE } from '../utils/format';
 import { TONE } from '../utils/marks';
 
-const AXIS_TICK = { fill: '#9A9AA8', fontSize: 13 };
-const PORTFOLIO_COLOR = '#EDEDF3';
+const AXIS_TICK = { fill: '#8C8C8C', fontSize: 12 };
+const PORTFOLIO_COLOR = '#FFFFFF';
 
 // Returns laid over each other: the portfolio and any assets you switch on, all at 0 % on the
 // same day, so the lines can be read against each other. The portfolio line is time-weighted:
@@ -67,11 +67,11 @@ export default function ReturnsChart({ portfolio, options, prices, live, today }
               <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={48} tickFormatter={(v) => `${Math.round(v)}%`} domain={['auto', 'auto']} />
               <ReferenceLine y={0} stroke="rgba(255,255,255,0.18)" strokeDasharray="3 3" />
               <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={TOOLTIP_LABEL_STYLE} itemStyle={TOOLTIP_ITEM_STYLE}
-                cursor={{ stroke: 'rgba(255,255,255,0.2)', strokeWidth: 1 }}
+                cursor={{ stroke: 'rgba(255,255,255,0.25)', strokeWidth: 1 }}
                 formatter={(v, k) => [pctText(v), nameOf[k] || k]} labelFormatter={(l) => formatDayLong(l)} />
               {lines.map(l => (
                 <Line key={l.key} type="monotone" dataKey={l.key} stroke={l.color} strokeWidth={l.width} dot={false}
-                  activeDot={{ r: 3.5, fill: l.color, stroke: '#1B1B24', strokeWidth: 1.5 }} connectNulls isAnimationActive={false} />
+                  activeDot={{ r: 3.5, fill: l.color, stroke: '#000000', strokeWidth: 1.5 }} connectNulls isAnimationActive={false} />
               ))}
             </LineChart>
           </ResponsiveContainer>

@@ -61,14 +61,14 @@ export const sortByDate = (array, key = 'date', order = 'desc') => {
 };
 
 export const TOOLTIP_STYLE = {
-  background: '#23232E',
-  border: '1px solid rgba(255,255,255,0.08)',
-  borderRadius: '8px',
+  background: '#1E1E1E',
+  border: '0',
+  borderRadius: '12px',
   padding: '8px 12px',
-  fontFamily: "'Hanken Grotesk', sans-serif",
+  fontFamily: "'Inter', sans-serif",
   fontVariantNumeric: 'tabular-nums',
   boxShadow: 'none',
 };
-export const TOOLTIP_LABEL_STYLE = { color: '#9A9AA8', fontSize: 13, marginBottom: 2 };
-export const TOOLTIP_ITEM_STYLE = { color: '#EDEDF3', fontSize: 14 };
+export const TOOLTIP_LABEL_STYLE = { color: '#8C8C8C', fontSize: 13, marginBottom: 2 };
+export const TOOLTIP_ITEM_STYLE = { color: '#FFFFFF', fontSize: 14, fontWeight: 600 };
 

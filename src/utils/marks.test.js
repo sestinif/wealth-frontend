@@ -39,7 +39,7 @@ test('mix blends two colours into one solid hex', () => {
   assert.equal(mix('#FFFFFF', '#000000', 0.5), '#808080');
   assert.equal(mix('#D4A13E', '#1B1B24', 1), '#D4A13E');
   assert.equal(mix('#D4A13E', '#1B1B24', 0), '#1B1B24');
-  assert.equal(MARKET_AREA.crypto, mix(MARKET.crypto, '#1B1B24', 0.5));
+  assert.equal(MARKET_AREA.crypto, mix(MARKET.crypto, '#121212', 0.5));
 });
 
 test('assetColor keeps the colour picked in Settings', () => {

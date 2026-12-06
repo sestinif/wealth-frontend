@@ -4,7 +4,7 @@ import { api } from '../api';
 import { ASSET_RANGES, buildAssetSeries, changePct, isIntraday } from '../utils/assetChart';
 import { formatEUR, pctText, TOOLTIP_STYLE, TOOLTIP_LABEL_STYLE, TOOLTIP_ITEM_STYLE } from '../utils/format';
 
-const AXIS_TICK = { fill: '#9A9AA8', fontSize: 13 };
+const AXIS_TICK = { fill: '#8C8C8C', fontSize: 12 };
 const EN = 'en-GB';
 
 const eurTick = (v) => {
@@ -90,10 +90,10 @@ export default function AssetPriceChart({ symbol, color, live }) {
                   tickLine={false} axisLine={false} minTickGap={48} tickFormatter={tick} />
                 <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={62} tickFormatter={eurTick} domain={['auto', 'auto']} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={TOOLTIP_LABEL_STYLE} itemStyle={TOOLTIP_ITEM_STYLE}
-                  cursor={{ stroke: 'rgba(255,255,255,0.2)', strokeWidth: 1 }}
+                  cursor={{ stroke: 'rgba(255,255,255,0.25)', strokeWidth: 1 }}
                   formatter={(v) => [formatEUR(v, v < 1 ? 4 : 2), 'Price']} labelFormatter={labelFor(range)} />
                 <Line type="monotone" dataKey="price" stroke={color} strokeWidth={1.75} dot={false}
-                  activeDot={{ r: 3.5, fill: color, stroke: '#1B1B24', strokeWidth: 1.5 }} isAnimationActive={false} />
+                  activeDot={{ r: 3.5, fill: color, stroke: '#000000', strokeWidth: 1.5 }} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           )}

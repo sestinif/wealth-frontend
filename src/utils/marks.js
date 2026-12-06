@@ -6,11 +6,12 @@
 export const PALETTE = ['#5483DC', '#9778C2', '#34C7DD', '#BB5E80', '#C36BC0', '#A87B5B', '#A2AE5F'];
 
 // One colour per market, the same in the allocation and in the charts.
-// Mirrored by --stock, --crypto, --cash and --dry in mercury.css (charts need plain hex).
-export const MARKET = { stock: '#8D9BFF', crypto: '#D4A13E', cash: '#34C7DD', dry: '#9C9CA8' };
+// Four greys, lightest for the largest market. Mirrored by --stock, --crypto, --cash and --dry
+// in styles.css (charts need plain hex).
+export const MARKET = { stock: '#5E5E5E', crypto: '#A6A6A6', cash: '#FFFFFF', dry: '#3D3D3D' };
 
 // Gain and loss, for the charts. Mirrored by --green and --red in mercury.css.
-export const TONE = { up: '#4FD1A1', down: '#F58A9B' };
+export const TONE = { up: '#2EBD85', down: '#F0506E' };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
@@ -63,5 +64,5 @@ export function mix(fg, bg, amount) {
 
 // Large filled areas take half of the market colour over the card: the full colour
 // stays on the line above them and on the legend.
-const CARD = '#1B1B24';
+const CARD = '#121212';
 export const MARKET_AREA = Object.fromEntries(Object.entries(MARKET).map(([k, c]) => [k, mix(c, CARD, 0.5)]));

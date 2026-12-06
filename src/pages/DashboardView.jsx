@@ -142,18 +142,18 @@ export default function DashboardView({
               <div className="m-nw__chart">
                 <ResponsiveContainer width="100%" height={120}>
                   <AreaChart data={trend.series} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
-                    <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
+                    <CartesianGrid vertical={false} stroke="rgba(255,255,255,0)" />
                     <XAxis dataKey="date" hide />
                     <YAxis hide domain={[(min) => min * 0.985, (max) => max * 1.01]} />
                     <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={TOOLTIP_LABEL_STYLE} itemStyle={TOOLTIP_ITEM_STYLE}
                       cursor={{ stroke: 'rgba(255,255,255,0.2)', strokeWidth: 1 }}
                       formatter={(v) => [money(v), trend.usingHistory ? 'Net Worth' : 'Portfolio']}
                       labelFormatter={(l) => formatDayLong(l)} />
-                    <Area type="monotone" dataKey="value" stroke="#8D9BFF" strokeWidth={1.5} strokeLinecap="round" fill="rgba(141,155,255,0.10)"
+                    <Area type="monotone" dataKey="value" stroke="#FFFFFF" strokeWidth={1.75} strokeLinecap="round" fill="none"
                       dot={({ cx, cy, index }) => (index === trend.series.length - 1
-                        ? <circle key="end" cx={cx} cy={cy} r={3.5} fill="#8D9BFF" stroke="#1B1B24" strokeWidth={2} />
+                        ? <circle key="end" cx={cx} cy={cy} r={3.5} fill="#FFFFFF" stroke="#000000" strokeWidth={2} />
                         : <g key={index} />)}
-                      activeDot={{ r: 3.5, fill: '#8D9BFF', stroke: '#1B1B24', strokeWidth: 1.5 }}
+                      activeDot={{ r: 3.5, fill: '#FFFFFF', stroke: '#000000', strokeWidth: 1.5 }}
                       isAnimationActive={false} />
                   </AreaChart>
                 </ResponsiveContainer>

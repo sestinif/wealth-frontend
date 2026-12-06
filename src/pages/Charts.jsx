@@ -15,8 +15,8 @@ import { buildPortfolioHistory, periodView } from '../utils/history';
 import ReturnsChart from '../components/ReturnsChart';
 import PriceChart from '../components/PriceChart';
 
-const AXIS_TICK = { fill: '#9A9AA8', fontSize: 13 };
-const CURSOR = { stroke: 'rgba(255,255,255,0.2)', strokeWidth: 1 };
+const AXIS_TICK = { fill: '#8C8C8C', fontSize: 12 };
+const CURSOR = { stroke: 'rgba(255,255,255,0.25)', strokeWidth: 1 };
 const tooltipProps = { contentStyle: TOOLTIP_STYLE, labelStyle: TOOLTIP_LABEL_STYLE, itemStyle: TOOLTIP_ITEM_STYLE };
 const signedEUR = (v) => `${v >= 0 ? '+' : ''}${formatEUR(v)}`;
 const shareText = (pct) => (pct < 0.1 ? '<0.1' : pct.toFixed(1));
@@ -130,17 +130,17 @@ export default function Charts() {
             <div className="m-nw__chart">
               <ResponsiveContainer width="100%" height={140}>
                 <AreaChart data={trend.series} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" />
+                  <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
                   <XAxis dataKey="date" hide />
                   <YAxis hide domain={[(min) => min * 0.985, (max) => max * 1.01]} />
                   <Tooltip {...tooltipProps} cursor={CURSOR}
                     formatter={(v) => [formatEUR(v), 'Portfolio']}
                     labelFormatter={(l) => formatDayLong(l)} />
-                  <Area type="monotone" dataKey="value" stroke="#8D9BFF" strokeWidth={1.5} strokeLinecap="round" fill="rgba(141,155,255,0.10)"
+                  <Area type="monotone" dataKey="value" stroke="#FFFFFF" strokeWidth={1.75} strokeLinecap="round" fill="none"
                     dot={({ cx, cy, index }) => (index === trend.series.length - 1
-                      ? <circle key="end" cx={cx} cy={cy} r={3.5} fill="#8D9BFF" stroke="#1B1B24" strokeWidth={2} />
+                      ? <circle key="end" cx={cx} cy={cy} r={3.5} fill="#FFFFFF" stroke="#000000" strokeWidth={2} />
                       : <g key={index} />)}
-                    activeDot={{ r: 3.5, fill: '#8D9BFF', stroke: '#1B1B24', strokeWidth: 1.5 }}
+                    activeDot={{ r: 3.5, fill: '#FFFFFF', stroke: '#000000', strokeWidth: 1.5 }}
                     isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
@@ -188,9 +188,9 @@ export default function Charts() {
                   <BarChart data={monthlyData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
                     <XAxis dataKey="month" tick={AXIS_TICK} axisLine={false} tickLine={false} />
                     <YAxis hide />
-                    <Tooltip {...tooltipProps} cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                    <Tooltip {...tooltipProps} cursor={{ fill: 'rgba(255,255,255,0.05)' }}
                       formatter={(v, name) => [formatEUR(v), name]} />
-                    <Bar dataKey="invested" name="Invested" fill="#8D9BFF" barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="invested" name="Invested" fill="#FFFFFF" barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={false} />
                     {/* Green when the month is worth more today than what went in, pink when it is worth less. */}
                     <Bar dataKey="value" name="Current Value" fill={TONE.up} barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={false}>
                       {monthlyData.map(m => <Cell key={m.month} fill={m.value >= m.invested ? TONE.up : TONE.down} />)}
@@ -199,7 +199,7 @@ export default function Charts() {
                 </ResponsiveContainer>
               </div>
               <div className="m-legend">
-                <span><span className="m-legend__dot" style={{ background: '#8D9BFF' }} />Invested</span>
+                <span><span className="m-legend__dot" style={{ background: '#FFFFFF' }} />Invested</span>
                 <span><span className="m-legend__dot" style={{ background: TONE.up }} />Worth More Now</span>
                 <span><span className="m-legend__dot" style={{ background: TONE.down }} />Worth Less Now</span>
               </div>
@@ -225,14 +225,14 @@ export default function Charts() {
                     <Tooltip {...tooltipProps} cursor={CURSOR}
                       formatter={(v, name) => [formatPrice(v), name]}
                       labelFormatter={(n) => `Purchase #${n}`} />
-                    <Line type="monotone" dataKey="market" name="Market" stroke="#9A9AA8" strokeWidth={1} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="dca" name="Your Average" stroke="#8D9BFF" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="market" name="Market" stroke="#8C8C8C" strokeWidth={1} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="dca" name="Your Average" stroke="#FFFFFF" strokeWidth={1.5} dot={false} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
               <div className="m-legend">
-                <span><span className="m-legend__dot" style={{ background: '#8D9BFF' }} />Your Average {formatPrice(lastDca.dca)}</span>
-                <span><span className="m-legend__dot" style={{ background: '#9A9AA8' }} />Market {formatPrice(lastDca.market)}</span>
+                <span><span className="m-legend__dot" style={{ background: '#FFFFFF' }} />Your Average {formatPrice(lastDca.dca)}</span>
+                <span><span className="m-legend__dot" style={{ background: '#8C8C8C' }} />Market {formatPrice(lastDca.market)}</span>
               </div>
             </>
           ) : <div className="m-empty">Not enough purchases yet</div>}

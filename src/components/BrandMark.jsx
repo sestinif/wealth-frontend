@@ -25,7 +25,7 @@ export default function BrandMark({ size = 30, className = '' }) {
       role="img"
       aria-label="Wealth"
     >
-      <rect width="32" height="32" rx="7.5" fill="#1B1B24" />
+      <rect width="32" height="32" rx="7.5" fill="#121212" />
       <rect
         x="0.9"
         y="0.9"
@@ -40,12 +40,12 @@ export default function BrandMark({ size = 30, className = '' }) {
       <path
         d="M7.5 21.5 L13 15.5 L18 18.5 L24.5 9.5"
         fill="none"
-        stroke="#A3AEFF"
+        stroke="#FFFFFF"
         strokeWidth="3.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="24.5" cy="9.5" r="3" fill="#A3AEFF" />
+      <circle cx="24.5" cy="9.5" r="3" fill="#FFFFFF" />
     </svg>
   );
 }
