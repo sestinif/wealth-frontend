@@ -320,7 +320,7 @@ button.m-cat { cursor: pointer; }
 .m-sub__val { color: var(--text-1); white-space: nowrap; }
 
 /* Holdings table */
-.m-table__head, .m-table__row { display: grid; grid-template-columns: minmax(0, 1.6fr) 1fr 1fr 1.1fr; gap: 12px; align-items: center; }
+.m-table__head, .m-table__row { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr 1.1fr; gap: 12px; align-items: center; }
 .m-table__head { padding: 28px 0 6px; font-size: 13px; color: var(--text-2); }
 .m-table__row {
   width: 100%; padding: 12px 0; background: none; border: 0;
@@ -328,7 +328,9 @@ button.m-cat { cursor: pointer; }
   transition: background-color 120ms;
 }
 @media (hover: hover) { .m-table__row:hover { background: rgba(255,255,255,0.03); } }
-.m-table__row.is-muted { opacity: 0.55; }
+/* Set-aside rows (Speculative): the logo dims and the figures go grey, the text stays readable. */
+.m-table__row.is-muted .m-avatar { opacity: 0.55; }
+.m-table__row.is-muted .m-row__title, .m-table__row.is-muted > :nth-child(3) { color: var(--text-2); }
 .m-table__row--static { cursor: default; }
 @media (hover: hover) { .m-table__row--static:hover { background: none; } }
 .m-table__head > :not(:first-child), .m-table__row > :not(:first-child) { text-align: right; white-space: nowrap; }

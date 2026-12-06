@@ -180,7 +180,7 @@ export default function Charts() {
 
         <div className="m-card">
           <div className="m-label">Monthly Investments {new Date().getFullYear()}</div>
-          <p className="m-explain">For each month: what you put in (indigo) next to what those purchases are worth today (green if more, pink if less).</p>
+          <p className="m-explain">For each month: what you put in (white) next to what those purchases are worth today (green if more, red if less).</p>
           {monthlyData.length > 0 ? (
             <>
               <div className="m-nw__chart">
