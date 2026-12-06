@@ -106,10 +106,7 @@ export default function QuickBuyFAB() {
         title="Quick Buy"
         aria-label="Quick Buy"
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <line x1="12" y1="5" x2="12" y2="19" />
-          <line x1="5" y1="12" x2="19" y2="12" />
-        </svg>
+        <Icon name="plus" size={22} />
       </button>
 
       {open && (
@@ -140,7 +137,7 @@ export default function QuickBuyFAB() {
                 </div>
               </div>
 
-              <div className="form-grid" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
+              <div className="form-grid fab-grid">
                 <div className="form-group">
                   <label className="form-label">Amount in EUR</label>
                   <input {...noAutofill('wealth-buy-amount-eur')}
@@ -167,7 +164,7 @@ export default function QuickBuyFAB() {
                 {livePrice && (
                   <div className="fab-price-display">
                     {isCrypto && livePrice.usd
-                      ? <>{formatPrice(livePrice.usd, 'USD')} <span style={{ color: 'var(--text-3)' }}>· {formatPrice(livePrice.eur, 'EUR')}</span></>
+                      ? <>{formatPrice(livePrice.usd, 'USD')} <span className="fab-price-display__alt">· {formatPrice(livePrice.eur, 'EUR')}</span></>
                       : formatPrice(livePrice.eur || 0, 'EUR')}
                   </div>
                 )}
@@ -206,7 +203,7 @@ export default function QuickBuyFAB() {
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
+              <div className="fab-actions">
                 <button type="button" className="btn btn--ghost" onClick={() => setOpen(false)}>Cancel</button>
                 <button type="submit" className="btn btn--primary" disabled={submitting}>
                   {submitting ? 'Adding…' : 'Record Purchase'}

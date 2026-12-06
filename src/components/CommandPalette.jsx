@@ -71,7 +71,7 @@ export default function CommandPalette() {
       <div style={{
         position: 'fixed', top: '20%', left: 0, right: 0, margin: '0 auto',
         width: '100%', maxWidth: 440, zIndex: 9999,
-        animation: 'fadeUp 300ms ease-out',
+        animation: 'fadeUp 150ms ease-out',
       }}>
         <div className="m-dialog">
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
@@ -94,7 +94,7 @@ export default function CommandPalette() {
                 data-selected={i === selected}
                 onClick={() => handleSelect(cmd)}
                 style={{
-                  padding: '10px 12px', borderRadius: 8, cursor: 'pointer',
+                  padding: '10px 12px', borderRadius: 6, cursor: 'pointer',
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   background: i === selected ? 'var(--accent-dim)' : 'transparent',
                   transition: 'background 60ms',

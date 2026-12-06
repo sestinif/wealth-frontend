@@ -20,7 +20,7 @@ function ProtectedRoute({ children, isAuthenticated, isLoading }) {
   return isAuthenticated ? children : <Navigate to="/login" />;
 }
 
-function LoadingScreen({ message = "Loading..." }) {
+function LoadingScreen({ message = "Loading…" }) {
   return (
     <div className="loading-screen">
       <div className="loading-logo"><BrandMark size={40} /></div>
@@ -59,7 +59,7 @@ export default function App() {
   const handleLogin = (token, username) => { setToken(token); setIsAuthenticated(true); };
   const handleSetupComplete = () => { setSetupRequired(false); };
 
-  if (isLoading) return <LoadingScreen message="Connecting to server..." />;
+  if (isLoading) return <LoadingScreen message="Connecting to server…" />;
 
   if (backendError) {
     return (
