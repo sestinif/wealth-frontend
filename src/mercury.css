@@ -31,7 +31,7 @@
 
 /* ---------- 2. Page head, stats, tabs ---------- */
 .m-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
-.m-head__title { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.2; color: var(--text-1); text-wrap: balance; }
+.m-head__title { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; color: var(--text-1); text-wrap: balance; }
 .m-head__side { display: flex; align-items: center; gap: 14px; flex-shrink: 0; min-width: 0; }
 .m-head__cta { text-decoration: none; }
 .m-head__cta-icon { display: none; }
@@ -50,15 +50,16 @@
 .m-stats__note { display: none; }
 
 .m-tabs { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; }
-.m-tabs__list { display: flex; gap: 4px; }
+.m-tabs__list { display: flex; gap: 20px; }
+/* Tabs as on the OKX sign-in: bare labels, the chosen one underlined in white. */
 .m-tabs__tab {
-  height: 34px; padding: 0 14px; border-radius: 999px;
-  background: none; border: 0;
-  font: inherit; font-size: 14px; font-weight: 500; color: var(--text-2); cursor: pointer;
-  transition: color 120ms, background-color 120ms;
+  height: 40px; padding: 0; border-radius: 0;
+  background: none; border: 0; border-bottom: 2px solid transparent;
+  font: inherit; font-size: 15px; font-weight: 500; color: var(--text-2); cursor: pointer;
+  transition: color 120ms, border-color 120ms;
 }
 @media (hover: hover) { .m-tabs__tab:hover { color: var(--text-1); } }
-.m-tabs__tab.is-active { color: var(--text-1); font-weight: 600; background: var(--bg-elev); }
+.m-tabs__tab.is-active { color: var(--text-1); font-weight: 600; border-bottom-color: var(--text-1); }
 .m-tabs__right { padding: 0; }
 .m-select {
   appearance: none; -webkit-appearance: none; max-width: 100%;
@@ -270,7 +271,7 @@
 
 /* ---------- 8. Dashboard ---------- */
 .m-greet { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
-.m-greet__title { min-width: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; color: var(--text-1); text-wrap: balance; }
+.m-greet__title { min-width: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; color: var(--text-1); text-wrap: balance; }
 .m-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
 .m-top + .m-stats { margin-top: 14px; }
 
@@ -278,7 +279,7 @@
 .m-nw__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .m-nw__value {
   display: block; margin: 2px 0 4px;
-  font-size: 48px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.1;
+  font-size: 48px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.1;
   color: var(--text-1); white-space: nowrap;
 }
 .m-nw__value .num__dec, .m-nw__value .m-money__cents { color: var(--text-2); }
@@ -376,7 +377,7 @@ button.m-cat { cursor: pointer; }
   .m-sheet__close { display: inline-flex; }
 }
 @media (max-width: 640px) {
-  .m-head__title { font-size: 26px; }
+  .m-head__title { font-size: 28px; }
   .m-head__cta { width: 40px; height: 40px; padding: 0; border-radius: 50%; }
   .m-head__cta-label { display: none; }
   .m-head__cta-icon { display: block; }
@@ -401,7 +402,7 @@ button.m-cat { cursor: pointer; }
   .m-row__sub--short { display: block; }
   .m-row__date-m { display: block; margin-top: 1px; font-size: 13px; color: var(--text-2); }
 
-  .m-greet__title { font-size: 24px; }
+  .m-greet__title { font-size: 26px; }
   .m-nw__value { font-size: clamp(30px, 11.3vw, 44px); }
 
   /* On a phone the page is the surface: cards lose their fill and sit on the black,
@@ -433,13 +434,13 @@ button.m-cat { cursor: pointer; }
    Scoped to .auth-col so the account-setup page keeps its own layout.
    ================================================================ */
 .auth-col { width: 100%; max-width: 360px; }
-.auth-head { margin-bottom: 28px; text-align: center; }
-.auth-head .auth-mark { display: block; margin: 0 auto 16px; }
-.auth-head .auth-title { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--text-1); }
-.auth-head .auth-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
-.auth-col .auth-card { max-width: none; padding: 28px; text-align: left; }
-.auth-col .form-input { height: 48px; padding: 0 14px; font-size: 17px; }
-.auth-col .btn--lg { height: 50px; padding: 0 20px; font-size: 16px; }
+.auth-head { margin-bottom: 32px; text-align: left; }
+.auth-head .auth-mark { display: block; margin: 0 0 28px; }
+.auth-head .auth-title { margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.1; color: var(--text-1); }
+.auth-head .auth-subtitle { margin: 8px 0 0; font-size: 15px; color: var(--text-2); }
+.auth-col .auth-card { max-width: none; padding: 0; text-align: left; background: none; border-radius: 0; }
+.auth-col .form-input { height: 52px; padding: 0 22px; font-size: 17px; }
+.auth-col .btn--lg { height: 52px; padding: 0 20px; font-size: 16px; margin-top: 8px; }
 .auth-col .alert, .auth-col [role="alert"] { font-size: 14px; }
 
 /* ================================================================
@@ -480,6 +481,6 @@ svg[stroke="currentColor"] :is(path, line, polyline, polygon, circle, ellipse, r
    The select is scaled to 0.8125 from its right edge, so its layout box is wider than what shows. */
 @media (max-width: 360px) {
   .m-tabs { gap: 8px; }
-  .m-tabs__tab { padding: 0 10px; }
+  .m-tabs__list { gap: 14px; }
   .m-tabs__right { flex-shrink: 0; margin-left: -18px; }
 }
