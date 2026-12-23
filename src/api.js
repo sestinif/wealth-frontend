@@ -259,6 +259,34 @@ export const api = {
     return handleResponse(response);
   },
 
+  // --- Accounts (banks and brokers: name, login page, owner) ---
+
+  // [{ id, name, kind: 'bank'|'broker', url, owner }]
+  getAccounts: async () => {
+    const response = await fetch(`${BASE_URL}/accounts`, {
+      headers: authHeaders()
+    });
+    return handleResponse(response);
+  },
+
+  // With an id it changes that account, without one it adds it.
+  saveAccount: async ({ id, name, kind, url = '', owner = '' }) => {
+    const response = await fetch(`${BASE_URL}/accounts${id ? `/${id}` : ''}`, {
+      method: id ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ name, kind, url, owner })
+    });
+    return handleResponse(response);
+  },
+
+  deleteAccount: async (id) => {
+    const response = await fetch(`${BASE_URL}/accounts/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    });
+    return handleResponse(response);
+  },
+
   // --- Bank ledger (manual money in/out per bank, e.g. Relay) ---
 
   // Movements of the connected bank (Mercury) since a day: { available, rows: [{date, amount, currency, amount_eur}] }

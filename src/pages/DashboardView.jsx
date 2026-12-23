@@ -8,6 +8,7 @@ import Money from '../components/Money';
 import AssetPriceChart from '../components/AssetPriceChart';
 import Icon from '../components/Icon';
 import { ownerOf } from '../utils/accounts';
+import { useAccounts } from '../components/useAccounts';
 import MarketOverview from '../components/MarketOverview';
 import {
   formatEUR, formatUSD, formatQty, formatPrice, formatDayLong, pctText,
@@ -24,6 +25,7 @@ export default function DashboardView({
   displayName, data, assets, networth, cashPositions, history, marketInfo,
   cacheAge, refreshing, onRefresh, onToggleTracking,
 }) {
+  useAccounts();   // owners come with the account list
   const [currency, setCurrency] = useState('EUR');
   const [period, setPeriod] = useState('1M');
   const [openCat, setOpenCat] = useState(null);

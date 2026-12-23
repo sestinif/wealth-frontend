@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ACCOUNT_GROUPS } from '../utils/accounts';
+import { useAccounts } from './useAccounts';
 import { noAutofill } from '../utils/noAutofill';
 
 const COMMANDS = [
@@ -13,8 +13,7 @@ const COMMANDS = [
 ];
 
 // One "Open …" entry per bank and broker: opens the provider's login page in a new tab.
-const LINKS = ACCOUNT_GROUPS.flatMap(g => g.items.map(it => ({ label: `Open ${it.name}`, url: it.url })));
-const ALL_COMMANDS = [...COMMANDS, ...LINKS];
+const linksTo = (accounts) => accounts.filter(a => a.url).map(a => ({ label: `Open ${a.name}`, url: a.url }));
 
 export default function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -23,6 +22,7 @@ export default function CommandPalette() {
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const navigate = useNavigate();
+  const accounts = useAccounts();
 
   useEffect(() => {
     const handler = (e) => {
@@ -49,7 +49,7 @@ export default function CommandPalette() {
 
   if (!open) return null;
 
-  const filtered = ALL_COMMANDS.filter(c =>
+  const filtered = [...COMMANDS, ...linksTo(accounts)].filter(c =>
     c.label.toLowerCase().includes(query.toLowerCase())
   );
 

@@ -5,7 +5,8 @@ import Icon from './Icon';
 // One place for a row's details and its destructive action.
 // Phone (≤640px): sheet rising from the bottom. Desktop: panel on the right.
 // Closes on backdrop tap, Esc, or dragging the handle down.
-export default function DetailSheet({ open, onClose, avatar, title, subtitle, amount, chart, rows = [], danger, edit, children }) {
+// `view` names what is inside when one sheet shows more than one thing (a list, then a form).
+export default function DetailSheet({ open, onClose, avatar, title, subtitle, amount, chart, rows = [], danger, edit, view, children }) {
   const sheetRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -32,6 +33,12 @@ export default function DetailSheet({ open, onClose, avatar, title, subtitle, am
       if (previous && previous.focus) previous.focus();
     };
   }, [open]);
+
+  // Another view starts from the top, and never with the delete of the previous one still armed.
+  useEffect(() => {
+    setArmed(false);
+    if (sheetRef.current) sheetRef.current.scrollTop = 0;
+  }, [view]);
 
   // An armed delete disarms itself, so a stray second tap later cannot delete.
   useEffect(() => {

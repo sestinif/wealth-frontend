@@ -35,6 +35,7 @@ export function installMockApi(api) {
     bankEntries: [...fx.bankEntries],
     cashPositions: [...fx.cashPositions],
     assets: [...fx.assets],
+    accounts: [...fx.accounts],
   };
   Object.assign(api, {
     getMe: ok(fx.me),
@@ -65,6 +66,14 @@ export function installMockApi(api) {
     getPurchases: () => Promise.resolve(state.purchases),
     getCashPositions: () => Promise.resolve(state.cashPositions),
     getBankEntries: () => Promise.resolve(state.bankEntries),
+    getAccounts: () => Promise.resolve(state.accounts),
+    saveAccount: ({ id, name, kind, url = '', owner = '' }) => {
+      if (state.accounts.some(a => a.id !== id && a.name.toLowerCase() === name.toLowerCase())) return Promise.reject(new Error(`${name} is already in your accounts`));
+      const saved = { id: id || `a${nextId++}`, name, kind, url, owner };
+      state.accounts = id ? state.accounts.map(a => (a.id === id ? saved : a)) : [...state.accounts, saved];
+      return Promise.resolve(saved);
+    },
+    deleteAccount: (id) => { state.accounts = state.accounts.filter(a => a.id !== id); return Promise.resolve({}); },
     getCashEvents: () => Promise.resolve([
       { date: '2026-10-09', delta: 250, currency: 'EUR', opening: true, kind: 'manual' },
       { date: '2026-09-02', delta: 2000, currency: 'EUR', opening: false, kind: 'manual' },

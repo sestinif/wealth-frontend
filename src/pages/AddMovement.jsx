@@ -17,6 +17,9 @@ import { api } from '../api.js';
 import { formatEUR, formatUSD, formatPrice, formatDay, formatDayLong, localDay } from '../utils/format';
 import { planFunding } from '../utils/purchase';
 import { noAutofill } from '../utils/noAutofill';
+import AccountFields from '../components/AccountFields';
+import { useAccounts, refreshAccounts } from '../components/useAccounts';
+import { accountFor, bankChoices, brokersWithout, cleanLink, linkFor } from '../utils/accounts';
 
 // Says when the looked-up price is from, if it is not the exact minute asked (markets closed, daily data only).
 const priceNote = (p, ts) => {
@@ -69,6 +72,8 @@ export default function AddMovement() {
   // --- Bank cash form ---
   const [bank, setBank] = useState('Relay');
   const [newBank, setNewBank] = useState('');
+  const [newLink, setNewLink] = useState(null);   // link of the new bank or broker; null = follows the name
+  useAccounts();   // redraws the choices when the saved accounts arrive
   const [beDirection, setBeDirection] = useState('in');
   const [beAmount, setBeAmount] = useState('');
   const [beCurrency, setBeCurrency] = useState('USD');
@@ -220,9 +225,22 @@ export default function AddMovement() {
     finally { setSubmitting(false); }
   };
 
+  // ============ NEW BANK OR BROKER ============
+
+  // Saves the link of a bank or broker just created by a movement. The movement is already
+  // in, so a failure here only costs the link, and the message says so.
+  const saveNewAccount = async (name, kind) => {
+    if (accountFor(name)?.name.toLowerCase() === name.toLowerCase()) return;
+    try {
+      await api.saveAccount({ name, kind, url: cleanLink(linkFor(name, newLink)) || '', owner: 'Personal' });
+      await refreshAccounts();
+    } catch { toast(`Saved, but the link of ${name} was not. Add it from Accounts.`, 'error'); }
+  };
+  const badLink = (name) => cleanLink(linkFor(name, newLink)) === null;
+
   // ============ BANK CASH ============
 
-  const ledgerBanks = [...new Set(bankEntries.map(en => en.bank))];
+  const ledgerBanks = bankChoices(bankEntries.map(en => en.bank));
   if (!ledgerBanks.includes('Relay')) ledgerBanks.unshift('Relay');
   const isNewBank = bank === '__new__';
   const activeBank = isNewBank ? newBank.trim() : bank;
@@ -236,14 +254,18 @@ export default function AddMovement() {
     const raw = parseFloat(String(beAmount).replace(',', '.'));
     if (!activeBank) { toast('Enter a bank name', 'error'); return; }
     if (!raw || Number.isNaN(raw) || raw <= 0) { toast('Enter a valid amount', 'error'); return; }
+    if (isNewBank && badLink(activeBank)) { toast('That link is not a web address', 'error'); return; }
     const amount = beDirection === 'out' ? -Math.abs(raw) : Math.abs(raw);
     setBeSubmitting(true);
     try {
       await api.addBankEntry(activeBank, beDate, amount, beCurrency, beNote.trim());
       setBankEntries(await api.getBankEntries());
-      if (isNewBank) { setBank(activeBank); setNewBank(''); }
       setBeAmount(''); setBeNote('');
       toast(`${activeBank} updated`, 'success');
+      if (isNewBank) {
+        await saveNewAccount(activeBank, 'bank');
+        setBank(activeBank); setNewBank(''); setNewLink(null);
+      }
     } catch (err) { toast(err.message, 'error'); }
     finally { setBeSubmitting(false); }
   };
@@ -257,11 +279,15 @@ export default function AddMovement() {
 
   // ============ DRY POWDER (moved verbatim from Diary) ============
 
-  const resetCpForm = () => { setCpLabel(''); setCpAmount(''); setCpCurrency('EUR'); setCpEditId(null); setCpDirection('in'); };
+  const resetCpForm = () => { setCpLabel(''); setCpAmount(''); setCpCurrency('EUR'); setCpEditId(null); setCpDirection('in'); setNewLink(null); };
 
   // The broker the next movement goes to: the chosen one, else the first, else a new one.
-  const cpPos = cpTarget === '__new__' ? null : (cashPositions.find(p => p.id === cpTarget) || cashPositions[0] || null);
+  // A saved broker with no dry powder yet is a new one whose name is already known.
+  const cpIdle = brokersWithout(cashPositions.map(p => p.label));
+  const cpAccount = cpIdle.find(a => `account:${a.name}` === cpTarget) || null;
+  const cpPos = cpTarget === '__new__' || cpAccount ? null : (cashPositions.find(p => p.id === cpTarget) || cashPositions[0] || null);
   const cpIsNew = !cpPos;
+  const cpName = cpAccount ? cpAccount.name : cpLabel.trim();
   const cpCur = cpIsNew ? cpCurrency : (cpPos.currency || 'EUR').toUpperCase();
   const cpRaw = parseFloat(String(cpAmount).replace(',', '.'));
   const cpAfter = cpPos && cpRaw > 0
@@ -280,12 +306,14 @@ export default function AddMovement() {
         await api.updateCashPosition(cpEditId, cpLabel.trim(), amount, cpCurrency);
         toast('Dry powder updated', 'success');
       } else if (cpIsNew) {
-        if (!cpLabel.trim()) { toast('Enter a broker name', 'error'); return; }
+        if (!cpName) { toast('Enter a broker name', 'error'); return; }
         if (isNaN(amount) || amount <= 0) { toast('Enter a valid amount', 'error'); return; }
+        if (!cpAccount && badLink(cpName)) { toast('That link is not a web address', 'error'); return; }
         // A broker with this name and currency already there gets topped up, not duplicated.
-        const saved = await api.addCashPosition(cpLabel.trim(), amount, cpCurrency);
+        const saved = await api.addCashPosition(cpName, amount, cpCurrency);
         setCpTarget(saved?.id || '');
-        toast(`${formatAmount(amount, cpCurrency)} added to ${cpLabel.trim()}`, 'success');
+        toast(`${formatAmount(amount, cpCurrency)} added to ${cpName}`, 'success');
+        if (!cpAccount) await saveNewAccount(cpName, 'broker');
       } else {
         if (isNaN(amount) || amount <= 0) { toast('Enter a valid amount', 'error'); return; }
         if (cpAfter < 0) { toast(`${cpPos.label} only holds ${formatAmount(cpPos.amount_eur, cpCur)}`, 'error'); return; }
@@ -395,16 +423,14 @@ export default function AddMovement() {
 
               <Field label="Bank"
                 right={activeBank && !isNewBank ? <span>Balance {curFmt(beCurrency)(bankBalance)}</span> : null}>
-                <select className="form-input" value={bank} onChange={e => setBank(e.target.value)}>
+                <select className="form-input" value={bank} onChange={e => { setBank(e.target.value); setNewLink(null); }}>
                   {ledgerBanks.map(b => <option key={b} value={b}>{b}</option>)}
                   <option value="__new__">New Bank…</option>
                 </select>
               </Field>
 
               {isNewBank && (
-                <Field label="Bank Name">
-                  <input {...noAutofill('wealth-bank-name')} className="form-input" type="text" placeholder="Wise" value={newBank} onChange={e => setNewBank(e.target.value)} />
-                </Field>
+                <AccountFields kind="bank" name={newBank} onName={setNewBank} link={newLink} onLink={setNewLink} />
               )}
 
               <AmountField label="Amount" right={<Pick options={['USD', 'EUR']} value={beCurrency} onChange={setBeCurrency} />}
@@ -488,17 +514,16 @@ export default function AddMovement() {
                     </Field>
                   )}
                   <Field label="Broker" right={cpPos ? <span>Now {formatAmount(cpPos.amount_eur, cpCur)}</span> : null}>
-                    <select className="form-input" value={cpIsNew ? '__new__' : cpPos.id} onChange={e => { setCpTarget(e.target.value); setCpDirection('in'); }}>
+                    <select className="form-input" value={cpAccount ? cpTarget : cpIsNew ? '__new__' : cpPos.id} onChange={e => { setCpTarget(e.target.value); setCpDirection('in'); setNewLink(null); }}>
                       {cashPositions.map(p => (
                         <option key={p.id} value={p.id}>{`${p.label}${(p.currency || 'EUR').toUpperCase() === 'USD' ? ' (USD)' : ''}`}</option>
                       ))}
+                      {cpIdle.map(a => <option key={a.name} value={`account:${a.name}`}>{a.name}</option>)}
                       <option value="__new__">New Broker…</option>
                     </select>
                   </Field>
-                  {cpIsNew && (
-                    <Field label="Broker Name">
-                      <input {...noAutofill('wealth-broker-name')} className="form-input" type="text" placeholder="Trade Republic" value={cpLabel} onChange={e => setCpLabel(e.target.value)} />
-                    </Field>
+                  {cpIsNew && !cpAccount && (
+                    <AccountFields kind="broker" name={cpLabel} onName={setCpLabel} link={newLink} onLink={setNewLink} />
                   )}
                   <AmountField label={cpDirection === 'out' && !cpIsNew ? 'Amount to Take Out' : 'Amount to Add'}
                     right={cpIsNew ? <Pick options={['EUR', 'USD']} value={cpCurrency} onChange={setCpCurrency} /> : null}
@@ -508,6 +533,7 @@ export default function AddMovement() {
                       : 'Cash parked on a broker, waiting to be invested.'} />
                   <button type="submit" className="btn btn--primary btn--lg btn--full" disabled={cpSubmitting}>
                     {cpSubmitting ? 'Saving…'
+                      : cpAccount ? `Add to ${cpAccount.name}`
                       : cpIsNew ? 'Add Broker'
                       : cpDirection === 'out' ? `Take Out of ${cpPos.label}` : `Add to ${cpPos.label}`}
                   </button>

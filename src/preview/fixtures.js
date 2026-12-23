@@ -19,9 +19,21 @@ export const bankEntries = [
   { id: 1, date: '2026-10-05', bank: 'Relay', amount: 1000, currency: 'USD', note: '' },
   { id: 2, date: '2026-09-10', bank: 'Relay', amount: 3500, currency: 'USD', note: 'Client invoice' },
   { id: 3, date: '2026-06-26', bank: 'Relay', amount: -420.5, currency: 'USD', note: 'Software' },
+  { id: 4, date: '2026-10-12', bank: 'Bunq', amount: 900, currency: 'EUR', note: '' },
 ];
 
-export const cashPositions = [{ id: 'c1', label: 'Degiro', amount_eur: 250, currency: 'EUR' }];
+export const cashPositions = [
+  { id: 'c1', label: 'Degiro', amount_eur: 250, currency: 'EUR' },
+  { id: 'c2', label: 'OKX', amount_eur: 1200, currency: 'EUR' },
+];
+
+// bunq and OKX hold money but are not saved here: the Accounts sheet must find them by itself.
+export const accounts = [
+  { id: 'a1', name: 'Mercury', kind: 'bank', url: 'https://app.mercury.com/login', owner: 'Scaling Catalyst' },
+  { id: 'a2', name: 'Relay', kind: 'bank', url: 'https://app.relayfi.com/login', owner: 'Scaling Catalyst' },
+  { id: 'a3', name: 'DeGiro', kind: 'broker', url: 'https://www.degiro.com/', owner: 'Personal' },
+  { id: 'a4', name: 'Bybit', kind: 'broker', url: 'https://www.bybit.com/en/login', owner: 'Personal' },
+];
 
 export const dashboard = {
   purchases,
@@ -47,7 +59,10 @@ export const networth = {
   external_accounts: [
     { source: 'mercury', name: 'Mercury Checking ••1234', currency: 'USD', balance: 28000 },
     { source: 'ledger', name: 'Relay', currency: 'USD', balance: 5600 },
+    { source: 'ledger', name: 'Bunq', currency: 'EUR', balance: 900 },
+    { source: 'ledger', name: 'Cassa Rurale', currency: 'EUR', balance: 400 },
   ],
+  dry_powder_positions: cashPositions,
 };
 
 // 60 daily points rising from about 31,000 to about 34,400, with a dip.
