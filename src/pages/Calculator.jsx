@@ -5,6 +5,7 @@ import PageHead from '../components/PageHead';
 import StatRow from '../components/StatRow';
 import Field from '../components/Field';
 import { PageSkeleton } from '../components/Skeleton';
+import { useOnSaved } from '../components/useOnSaved';
 import { api } from '../api.js';
 import { formatPrice, pctText } from '../utils/format';
 import { noAutofill } from '../utils/noAutofill';
@@ -24,18 +25,18 @@ export default function Calculator() {
   const [targetDca, setTargetDca] = useState('');
   const [targetPrice, setTargetPrice] = useState('');
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const [u, d, a] = await Promise.all([api.getMe(), api.getDashboard(), api.getAssets()]);
-        setUser(u); setSummary(d.summary); setPrices(d.prices || {}); setAssets(a);
-        const held = a.filter(x => d.summary.by_asset[x.symbol]?.qty > 0)
-          .sort((x, y) => (d.summary.by_asset[y.symbol].value) - (d.summary.by_asset[x.symbol].value));
-        if (held[0]) setSymbol(held[0].symbol);
-      } catch (e) {}
-      finally { setLoading(false); }
-    })();
-  }, []);
+  const fetchData = async () => {
+    try {
+      const [u, d, a] = await Promise.all([api.getMe(), api.getDashboard(), api.getAssets()]);
+      setUser(u); setSummary(d.summary); setPrices(d.prices || {}); setAssets(a);
+      const held = a.filter(x => d.summary.by_asset[x.symbol]?.qty > 0)
+        .sort((x, y) => (d.summary.by_asset[y.symbol].value) - (d.summary.by_asset[x.symbol].value));
+      if (held[0]) setSymbol(s => s || held[0].symbol);   // reading again keeps the asset on screen
+    } catch (e) {}
+    finally { setLoading(false); }
+  };
+  useEffect(() => { fetchData(); }, []);
+  useOnSaved(fetchData);
 
   // Reset the calculators when switching asset.
   useEffect(() => { setBuyAmount(''); setBuyPrice(''); setTargetDca(''); setTargetPrice(''); }, [symbol]);

@@ -8,6 +8,7 @@ import Money from '../components/Money';
 import LedgerRow from '../components/LedgerRow';
 import Avatar from '../components/Avatar';
 import { PageSkeleton } from '../components/Skeleton';
+import { useOnSaved } from '../components/useOnSaved';
 import { api } from '../api.js';
 import { formatEUR, formatQty, formatDay, formatMonth, sortByDate, pctText } from '../utils/format';
 import { buildCashflow, flowPeriods, BANK_HISTORY_START } from '../utils/cashflow';
@@ -33,6 +34,9 @@ export default function Reports() {
   const [flowBy, setFlowBy] = useState('month');
   const [mercuryOk, setMercuryOk] = useState(true);
   const [mercuryCount, setMercuryCount] = useState(null);
+  const [reload, setReload] = useState(0);   // one more = read everything again
+  const readAgain = () => setReload(n => n + 1);
+  useOnSaved(readAgain);
 
   useEffect(() => {
     Promise.all([api.getMe(), api.getAssets()])
@@ -46,6 +50,9 @@ export default function Reports() {
     // of order. Only the answer to the LAST choice may land, or the screen shows
     // a different month from the one selected.
     let stale = false;
+    // The figures on screen belong to the choice before: gone at once, or they would sit under the
+    // new month's name until the answer comes, and for good if it never does.
+    setReport(null); setError('');
     const fetchReport = async () => {
       try {
         if (tab === 'cashflow') {
@@ -71,7 +78,7 @@ export default function Reports() {
     };
     fetchReport();
     return () => { stale = true; };
-  }, [tab, year, month]);
+  }, [tab, year, month, reload]);
 
   if (loading) return <PageLayout title="Report" username="" size="md"><PageSkeleton rows={6} /></PageLayout>;
   if (!user) return <div className="loading-screen"><div className="loading-error">Failed to load</div></div>;
@@ -198,7 +205,14 @@ export default function Reports() {
 
       {oldNotice}
 
-      {tab === 'cashflow' ? (cashflow && cashflowView(cashflow)) : report && (
+      {error ? (
+        <div className="m-empty">
+          <div>{error}</div>
+          <button type="button" className="btn btn--primary" onClick={readAgain}>Try Again</button>
+        </div>
+      ) : !(isFlow ? cashflow : report) ? (
+        <div className="m-empty">Loading…</div>
+      ) : isFlow ? cashflowView(cashflow) : (
         <>
           <div style={{ paddingTop: 20 }}>
             <StatRow items={[

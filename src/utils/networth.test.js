@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eurUsdRate, toEur, computeNetWorth, periodSeries, portfolioSeries30d } from './networth.js';
+import { eurUsdRate, toEur, computeNetWorth, periodSeries, portfolioSeries30d, bankCheck } from './networth.js';
 
 const assets = [
   { symbol: 'BTC', asset_type: 'crypto' },
@@ -101,4 +101,26 @@ test('series and period cut-offs use the local calendar day, also just after mid
   assert.equal(series[29].value, 100);
   const history = [{ date: '2026-09-28', total: 9 }, { date: '2026-09-29', total: 1 }, { date: '2026-09-30', total: 2 }, { date: '2026-10-06', total: 3 }];
   assert.deepEqual(periodSeries(history, [], '1W', justAfterMidnight).series.map(p => p.date), ['2026-09-29', '2026-09-30', '2026-10-06']);
+});
+
+const mercury = { source: 'mercury', name: 'Mercury Checking', currency: 'USD', balance: 28000 };
+const relay = { source: 'ledger', name: 'Relay', currency: 'USD', balance: 5600 };
+const dec25 = new Date(2026, 11, 25, 9);
+
+test('a bank that answered before and is not in the answer is missing, whatever the other banks hold', () => {
+  const first = bankCheck({}, { external_accounts: [mercury, relay] }, dec25);
+  assert.deepEqual(first, { seen: { mercury: '2026-12-25' }, missing: [] });
+  const outage = bankCheck(first.seen, { external_accounts: [relay] }, new Date(2026, 11, 26, 9));
+  assert.deepEqual(outage, { seen: { mercury: '2026-12-25' }, missing: ['mercury'] });
+  assert.deepEqual(bankCheck(outage.seen, { external_accounts: [mercury] }, new Date(2026, 11, 27, 9)).missing, []);
+});
+
+test('banks kept by hand, and an app with no bank connected, are never missing', () => {
+  assert.deepEqual(bankCheck({}, { external_accounts: [relay] }, dec25), { seen: {}, missing: [] });
+  assert.deepEqual(bankCheck(null, { external_accounts: [] }, dec25), { seen: {}, missing: [] });
+});
+
+test('a bank silent for more than two weeks counts as closed', () => {
+  assert.deepEqual(bankCheck({ mercury: '2026-12-11' }, { external_accounts: [] }, dec25).missing, ['mercury']);
+  assert.deepEqual(bankCheck({ mercury: '2026-12-10' }, { external_accounts: [] }, dec25), { seen: {}, missing: [] });
 });

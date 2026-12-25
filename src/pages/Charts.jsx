@@ -4,6 +4,7 @@ import PageLayout from '../components/PageLayout';
 import PageHead from '../components/PageHead';
 import Money from '../components/Money';
 import { PageSkeleton } from '../components/Skeleton';
+import { useOnSaved } from '../components/useOnSaved';
 import { api } from '../api.js';
 import {
   formatEUR, formatPrice, formatDayLong, pctText, localDay,
@@ -62,20 +63,19 @@ export default function Charts() {
     [priceHistory, dashboard, assets, today],
   );
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [u, d, a, h] = await Promise.all([
-          api.getMe(), api.getDashboard(), api.getAssets(),
-          api.getNetworthHistory().catch(() => []),
-        ]);
-        setUser(u); setDashboard(d); setAssets(a); setHistory(h || []);
-        if (a.length > 0 && !dcaAsset) setDcaAsset(a[0].symbol);
-      } catch (err) {}
-      finally { setLoading(false); }
-    };
-    fetchData();
-  }, []);
+  const fetchData = async () => {
+    try {
+      const [u, d, a, h] = await Promise.all([
+        api.getMe(), api.getDashboard(), api.getAssets(),
+        api.getNetworthHistory().catch(() => []),
+      ]);
+      setUser(u); setDashboard(d); setAssets(a); setHistory(h || []);
+      if (a.length > 0 && !dcaAsset) setDcaAsset(a[0].symbol);
+    } catch (err) {}
+    finally { setLoading(false); }
+  };
+  useEffect(() => { fetchData(); }, []);
+  useOnSaved(fetchData);
 
   if (loading) return <PageLayout title="Charts" username=""><PageSkeleton rows={6} /></PageLayout>;
   if (!user || !dashboard) return <div className="loading-screen"><div className="loading-error">Error</div></div>;

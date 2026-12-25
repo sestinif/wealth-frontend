@@ -39,6 +39,19 @@ export function computeNetWorth({ summary, assets = [], prices = {}, networth, c
   };
 }
 
+// The banks that answer by themselves (Mercury) leave no trace when they fail: their balance is just
+// missing from the total. `seen` ({ source: last day it answered }) tells an outage from a bank that
+// was never there. After BANK_GONE_DAYS without an answer it counts as closed.
+const BANK_GONE_DAYS = 14;
+export function bankCheck(seen, networth, today = new Date()) {
+  const here = new Set((networth?.external_accounts || []).map(a => a.source).filter(s => s && s !== 'ledger'));
+  const limit = new Date(today); limit.setDate(limit.getDate() - BANK_GONE_DAYS);
+  const next = Object.fromEntries(Object.entries(seen || {}).filter(([, day]) => day >= localDay(limit)));
+  const missing = Object.keys(next).filter(s => !here.has(s));
+  here.forEach(s => { next[s] = localDay(today); });
+  return { seen: next, missing };
+}
+
 // Last 30 days of the portfolio, each day's holdings valued at today's prices.
 // Only a fallback while the recorded net-worth history is still short.
 export function portfolioSeries30d(purchases = [], prices = {}, assets = [], today = new Date()) {

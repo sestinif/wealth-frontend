@@ -31,6 +31,7 @@ export default function DashboardView({
   const [openCat, setOpenCat] = useState(null);
   const [sheetSym, setSheetSym] = useState(null);
   const [showMarket, setShowMarket] = useState(false);
+  const [flip, setFlip] = useState(null);   // { symbol, included } shown by the switch while it is being saved
 
   const { summary, prices, purchases } = data;
   const by = summary.by_asset;
@@ -94,7 +95,13 @@ export default function DashboardView({
 
   const sheetAsset = sheetSym ? assets.find(a => a.symbol === sheetSym) : null;
   const sd = sheetAsset ? by[sheetAsset.symbol] : null;
-  const sheetIncluded = sd ? sd.include_in_totals !== false : false;
+  const savedIncluded = sd ? sd.include_in_totals !== false : false;
+  const sheetIncluded = flip && flip.symbol === sheetSym ? flip.included : savedIncluded;
+  const toggleIncluded = async () => {
+    setFlip({ symbol: sheetSym, included: !savedIncluded });
+    // The totals follow with the server's answer; if it refuses, the switch goes back.
+    try { await onToggleTracking(sheetSym, savedIncluded); } finally { setFlip(null); }
+  };
   const change24 = sheetAsset ? marketInfo[sheetAsset.symbol]?.change_24h : undefined;
   const sheetRows = sd ? [
     { label: 'Price', value: priceOf(sheetAsset.symbol) },
@@ -248,7 +255,7 @@ export default function DashboardView({
             <span>Include in Totals</span>
             <label className="toggle">
               <input type="checkbox" aria-label="Include in Totals" checked={sheetIncluded}
-                onChange={() => onToggleTracking(sheetAsset.symbol, sheetIncluded)} />
+                disabled={!!flip} onChange={toggleIncluded} />
               <span className="toggle__slider" />
             </label>
           </div>
