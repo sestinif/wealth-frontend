@@ -13,6 +13,8 @@ import DetailSheet from '../components/DetailSheet';
 import Avatar from '../components/Avatar';
 import Money from '../components/Money';
 import DiaryView from '../pages/DiaryView';
+import Diary from '../pages/Diary';
+import Dashboard from '../pages/Dashboard';
 import DashboardView from '../pages/DashboardView';
 import AddMovement from '../pages/AddMovement';
 import Charts from '../pages/Charts';
@@ -35,8 +37,10 @@ import Pick from '../components/Pick';
 import '../styles.css';
 import '../mercury.css';
 import { noAutofill } from '../utils/noAutofill';
+import { guardNumberFields } from '../utils/numberFields';
 
 installMockApi(api);
+guardNumberFields(document);
 
 const Frame = ({ title, size, children }) => (
   <PageLayout title={title} username="federico" size={size}>{children}</PageLayout>
@@ -162,6 +166,9 @@ const PAGES = {
   ),
   components: () => <ComponentsDemo />,
   diary: () => <DiaryDemo />,
+  // The whole page, with its loading and saving, and Quick Buy above it.
+  'diary-live': () => <><Diary /><QuickBuyFAB /></>,
+  'dashboard-live': () => <><Dashboard /><QuickBuyFAB /></>,
   'diary-empty': () => <DiaryDemo empty />,
   dashboard: () => <DashboardDemo />,
   'dashboard-bare': () => <DashboardDemo bare />,
