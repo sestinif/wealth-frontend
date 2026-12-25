@@ -11,6 +11,7 @@ export default function DetailSheet({ open, onClose, avatar, title, subtitle, am
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const dragStart = useRef(null);
+  const pressedOutside = useRef(false);
   const [armed, setArmed] = useState(false);
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -70,7 +71,11 @@ export default function DetailSheet({ open, onClose, avatar, title, subtitle, am
   };
 
   return createPortal(
-    <div className="m-sheet__backdrop" onClick={() => closeRef.current()}>
+    // Selecting text and letting go outside also ends in a click on the backdrop: only a press that
+    // started there closes the sheet, or what was being typed would be lost.
+    <div className="m-sheet__backdrop"
+      onMouseDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
+      onClick={() => { if (pressedOutside.current) closeRef.current(); }}>
       <div ref={sheetRef} className="m-sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
         style={offset ? { transform: `translateY(${offset}px)` } : undefined}
         onClick={(e) => e.stopPropagation()}>

@@ -1,4 +1,5 @@
-import { useState, useEffect, createContext, useContext, useCallback } from 'react';
+import { useState, useRef, createContext, useContext, useCallback } from 'react';
+import { toastMs } from '../utils/toast';
 
 const ToastContext = createContext(null);
 
@@ -8,14 +9,15 @@ export function useToast() {
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  const lastId = useRef(0);
 
   const addToast = useCallback((message, type = 'success') => {
-    const id = Date.now();
+    const id = ++lastId.current;   // not the clock: two messages in the same instant would leave together
     setToasts(prev => [...prev, { id, message, type, exiting: false }]);
     setTimeout(() => {
       setToasts(prev => prev.map(t => t.id === id ? { ...t, exiting: true } : t));
       setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 150);
-    }, 2500);
+    }, toastMs(message, type));
   }, []);
 
   return (
