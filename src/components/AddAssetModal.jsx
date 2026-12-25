@@ -1,37 +1,29 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api.js';
+import { useAssetSearch } from './useAssetSearch';
 import Icon from './Icon';
 import Segmented from './Segmented';
 import Avatar from './Avatar';
 import EmptyState from './EmptyState';
-import { formatUSD, formatEUR } from '../utils/format';
+import { formatUSD, formatPrice } from '../utils/format';
 import { noAutofill } from '../utils/noAutofill';
 
 export default function AddAssetModal({ existingAssets, onClose, onAdded }) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState('crypto');
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState('');
-  const timeoutRef = useRef(null);
   const inputRef = useRef(null);
+  const { results, searching: loading, failed } = useAssetSearch(query, type, existingAssets, 350);
 
   useEffect(() => { if (inputRef.current) inputRef.current.focus(); }, []);
 
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    if (!query || query.length < 2) { setResults([]); return; }
-    timeoutRef.current = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const r = await api.searchAssets(query, type);
-        const configured = new Set(existingAssets.map(a => a.symbol));
-        setResults(r.filter(x => !configured.has(x.symbol)));
-      } catch { setResults([]); }
-      finally { setLoading(false); }
-    }, 350);
-    return () => { if (timeoutRef.current) clearTimeout(timeoutRef.current); };
-  }, [query, type, existingAssets]);
+    const onKey = (e) => { if (e.key === 'Escape') closeRef.current(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const handleAdd = async (result) => {
     setAdding(result.symbol);
@@ -69,7 +61,7 @@ export default function AddAssetModal({ existingAssets, onClose, onAdded }) {
           <div style={{ padding: 20 }}>
             <div style={{ marginBottom: 12 }}>
               <Segmented options={[{ key: 'crypto', label: 'Crypto' }, { key: 'dex', label: 'DEX and Meme' }, { key: 'stock', label: 'Stocks and ETFs' }]}
-                value={type} onChange={(k) => { setType(k); setResults([]); setQuery(''); }} />
+                value={type} onChange={(k) => { setType(k); setQuery(''); }} />
             </div>
 
             <input {...noAutofill('wealth-asset-search')} inputMode="search" enterKeyHint="search"
@@ -106,7 +98,7 @@ export default function AddAssetModal({ existingAssets, onClose, onAdded }) {
                     </span>
                   </span>
                   <span className="m-setrow__price">
-                    {r.price_usd ? formatUSD(r.price_usd) : r.price_eur ? formatEUR(r.price_eur) : '—'}
+                    {r.price_usd ? formatPrice(r.price_usd, 'USD') : r.price_eur ? formatPrice(r.price_eur) : '—'}
                   </span>
                   <button className="btn btn--primary btn--sm" disabled={adding === r.symbol} onClick={() => handleAdd(r)}>
                     {adding === r.symbol ? '…' : 'Add'}
@@ -114,7 +106,9 @@ export default function AddAssetModal({ existingAssets, onClose, onAdded }) {
                 </div>
               ))}
               {!loading && query.length >= 2 && results.length === 0 && (
-                <EmptyState compact icon="search" title="No results" description={`Nothing found for "${query}". Try another name or symbol.`} />
+                failed
+                  ? <EmptyState compact icon="search" title="Search is not answering" description="Try again in a moment." />
+                  : <EmptyState compact icon="search" title="No results" description={`Nothing found for "${query}". Try another name or symbol.`} />
               )}
               {!loading && query.length < 2 && (
                 <EmptyState compact icon="search" title="Search for an asset" description="Type at least 2 characters to start searching." />

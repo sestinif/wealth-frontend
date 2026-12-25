@@ -1,6 +1,7 @@
 import { readResponse } from './utils/http.js';
 import { purchaseBody } from './utils/purchase.js';
 import { registerAssets } from './utils/assetLogos.js';
+import { leaveNote } from './utils/session.js';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:10000';
 
@@ -21,6 +22,7 @@ const handleResponse = (response, options = {}) =>
   readResponse(response, {
     ...options,
     onSessionExpired: () => {
+      leaveNote('expired', window.location.pathname + window.location.search);
       removeToken();
       window.location.href = '/login';
     },

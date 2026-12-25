@@ -65,3 +65,12 @@ test('detail text handles every shape the server can send', () => {
   assert.equal(detailText({}), 'Server error');
   assert.equal(detailText(''), 'Server error');
 });
+
+test('too many attempts in a minute says so, and a locked account keeps its own words', async () => {
+  await assert.rejects(readResponse(json(429, { error: 'Rate limit exceeded: 5 per 1 minute' }), { sessionAware: false }), {
+    message: 'Too many attempts. Wait a minute and try again.',
+  });
+  await assert.rejects(readResponse(json(429, { detail: 'Account locked for 12 minutes' }), { sessionAware: false }), {
+    message: 'Account locked for 12 minutes',
+  });
+});

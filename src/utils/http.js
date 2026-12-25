@@ -27,6 +27,8 @@ export async function readResponse(response, { onSessionExpired, sessionAware = 
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
+    // The rate limiter answers in its own shape, without `detail`.
+    if (response.status === 429 && !body?.detail) throw new Error('Too many attempts. Wait a minute and try again.');
     throw new Error(detailText(body?.detail));
   }
   return response.json().catch(() => ({}));

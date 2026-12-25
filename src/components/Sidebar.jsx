@@ -1,11 +1,11 @@
 import React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { removeToken } from '../api.js';
+import { clearNote } from '../utils/session';
 import BrandMark from './BrandMark';
 
 export default function Sidebar({ username, open = false, onClose }) {
   const location = useLocation();
-  const navigate = useNavigate();
   const sections = [
     {
       label: 'Overview',
@@ -33,7 +33,8 @@ export default function Sidebar({ username, open = false, onClose }) {
 
   const handleLogout = () => {
     removeToken();
-    navigate('/login');
+    clearNote();
+    window.location.assign('/login');   // a fresh start: the app still holds the signed-in state
   };
 
   return (

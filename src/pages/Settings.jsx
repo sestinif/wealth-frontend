@@ -11,9 +11,12 @@ import DetailSheet from '../components/DetailSheet';
 import Avatar from '../components/Avatar';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
-import { api } from '../api.js';
+import { api, removeToken } from '../api.js';
+import { useAssetSearch } from '../components/useAssetSearch';
+import { pricesWith } from '../utils/newAsset';
+import { leaveNote } from '../utils/session';
 import { getDisplayName, setDisplayName as saveDisplayName } from '../utils/user';
-import { formatEUR, formatUSD, formatPrice, formatDayLong } from '../utils/format';
+import { formatPrice, formatDayLong } from '../utils/format';
 import { assetColor, isReserved } from '../utils/marks';
 
 export default function Settings() {
@@ -21,7 +24,6 @@ export default function Settings() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -42,11 +44,10 @@ export default function Settings() {
   const [prices, setPrices] = useState({});
   const [searchQuery, setSearchQuery] = useState('');
   const [searchType, setSearchType] = useState('crypto');
-  const [searchResults, setSearchResults] = useState([]);
-  const [searching, setSearching] = useState(false);
+  const { results: searchResults, searching, failed: searchFailed } = useAssetSearch(searchQuery, searchType, assets, 400);
+  const [adding, setAdding] = useState('');   // symbol being added
   const [assetError, setAssetError] = useState('');
   const [assetSuccess, setAssetSuccess] = useState('');
-  const searchTimeout = useRef(null);
 
   useEffect(() => {
     Promise.all([api.getMe(), api.getAssets(), api.getPrices()])
@@ -55,35 +56,20 @@ export default function Settings() {
       .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    if (searchTimeout.current) clearTimeout(searchTimeout.current);
-    if (!searchQuery || searchQuery.length < 2) { setSearchResults([]); return; }
-    searchTimeout.current = setTimeout(async () => {
-      setSearching(true);
-      try {
-        const results = await api.searchAssets(searchQuery, searchType);
-        const configured = new Set(assets.map(a => a.symbol));
-        setSearchResults(results.filter(r => !configured.has(r.symbol)));
-      } catch (err) { setSearchResults([]); }
-      finally { setSearching(false); }
-    }, 400);
-    return () => { if (searchTimeout.current) clearTimeout(searchTimeout.current); };
-  }, [searchQuery, searchType, assets]);
-
   const handleAddAsset = async (result) => {
-    setAssetError(''); setAssetSuccess('');
+    setAssetError(''); setAssetSuccess(''); setAdding(result.symbol);
     try {
-      await api.addAsset({
+      const added = await api.addAsset({
         symbol: result.symbol, name: result.name, asset_type: result.asset_type,
         coingecko_id: result.coingecko_id || null,
         yfinance_symbols: result.yfinance_symbols || null,
         color: '', decimals: result.asset_type === 'crypto' ? 4 : 2,
       });
-      const [updated, newPrices] = await Promise.all([api.getAssets(), api.getPrices()]);
+      const [updated, newPrices] = await Promise.all([api.getAssets(), pricesWith(api, added)]);
       setAssets(updated); setPrices(newPrices);
-      setSearchResults(prev => prev.filter(r => r.symbol !== result.symbol));
       toast(`${result.symbol} added to portfolio`, 'success');
     } catch (err) { setAssetError(err.message); }
+    finally { setAdding(''); }
   };
 
   const handleRemoveAsset = async (symbol) => {
@@ -95,11 +81,20 @@ export default function Settings() {
     } catch (err) { setAssetError(err.message); }
   };
 
-  const handleColorChange = async (symbol, color) => {
-    try {
-      await api.updateAssetColor(symbol, color);
-      setAssets(prev => prev.map(a => a.symbol === symbol ? { ...a, color } : a));
-    } catch (err) { toast(err.message, 'error'); }
+  // The colour picker reports every shade the pointer crosses: show it at once, save only where it
+  // stops, one save after the other, so the last colour chosen is the one that stays.
+  const colorTimers = useRef({});
+  const colorSaves = useRef(Promise.resolve());
+  const handleColorChange = (symbol, color) => {
+    setAssets(prev => prev.map(a => a.symbol === symbol ? { ...a, color } : a));
+    clearTimeout(colorTimers.current[symbol]);
+    colorTimers.current[symbol] = setTimeout(() => {
+      colorSaves.current = colorSaves.current.then(() => api.updateAssetColor(symbol, color)).catch(async (err) => {
+        toast(err.message, 'error');
+        const saved = await api.getAssets().catch(() => null);
+        if (saved) setAssets(saved);
+      });
+    }, 400);
   };
 
   // Signing out of every device is hard to undo and sits right under the password
@@ -118,16 +113,17 @@ export default function Settings() {
   };
 
   const handleChangePassword = async (e) => {
-    e.preventDefault(); setError(''); setSuccess('');
+    e.preventDefault(); setError('');
     if (!oldPassword || !newPassword || !confirmPassword) { setError('Please fill in all fields'); return; }
     if (newPassword !== confirmPassword) { setError('Passwords do not match'); return; }
     if (newPassword.length < 8) { setError('At least 8 characters'); return; }
     setSubmitting(true);
     try {
       await api.changePassword(oldPassword, newPassword);
-      setSuccess('Password changed');
-      setOldPassword(''); setNewPassword(''); setConfirmPassword('');
-      toast('Password updated', 'success');
+      // The server has just closed every session, this one too: go and sign in again now.
+      leaveNote('password');
+      removeToken();
+      window.location.assign('/login');
     } catch (err) { setError(err.message); }
     finally { setSubmitting(false); }
   };
@@ -171,7 +167,7 @@ export default function Settings() {
             <Field>
               <Segmented options={[{ key: 'crypto', label: 'Crypto' }, { key: 'dex', label: 'DEX and Meme' }, { key: 'stock', label: 'Stocks and ETFs' }]}
                 value={searchType}
-                onChange={(k) => { setSearchType(k); setSearchResults([]); setSearchQuery(''); }} />
+                onChange={(k) => { setSearchType(k); setSearchQuery(''); }} />
             </Field>
             <FormInput
               name="wealth-asset-search" inputMode="search" enterKeyHint="search"
@@ -183,6 +179,7 @@ export default function Settings() {
               value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
             />
             {searching && <div className="m-caption">Searching…</div>}
+            {searchFailed && <div className="m-caption">Search is not answering. Try again in a moment.</div>}
             {searchResults.map(r => (
               <div key={r.symbol + (r.coingecko_id || r.yfinance_symbols || '')} className="m-setrow">
                 {r.thumb
@@ -193,9 +190,9 @@ export default function Settings() {
                   <span className="m-row__sub">{[r.symbol, r.coingecko_id].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="m-setrow__price">
-                  {r.price_usd ? formatUSD(r.price_usd) : r.price_eur ? formatEUR(r.price_eur) : '—'}
+                  {r.price_usd ? formatPrice(r.price_usd, 'USD') : r.price_eur ? formatPrice(r.price_eur) : '—'}
                 </span>
-                <button className="btn btn--primary btn--sm" onClick={() => handleAddAsset(r)}>Add</button>
+                <button className="btn btn--primary btn--sm" disabled={adding === r.symbol} onClick={() => handleAddAsset(r)}>Add</button>
               </div>
             ))}
           </div>
@@ -243,7 +240,6 @@ export default function Settings() {
             <FormInput label="New Password" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
             <FormInput label="Confirm Password" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
             <AlertMessage type="error" message={error} />
-            <AlertMessage type="success" message={success} />
             <button type="submit" className="btn btn--primary btn--lg btn--full" disabled={submitting}>
               {submitting ? 'Saving…' : 'Update Password'}
             </button>

@@ -17,7 +17,7 @@ import Settings from './pages/Settings';
 
 function ProtectedRoute({ children, isAuthenticated, isLoading }) {
   if (isLoading) return <LoadingScreen />;
-  return isAuthenticated ? children : <Navigate to="/login" />;
+  return isAuthenticated ? children : <Navigate to="/login" replace />;
 }
 
 function LoadingScreen({ message = "Loading…" }) {
@@ -79,8 +79,8 @@ export default function App() {
         {isAuthenticated && <CommandPalette />}
         {isAuthenticated && <QuickBuyFAB />}
         <Routes>
-          <Route path="/setup" element={setupRequired ? <SetupPage onComplete={handleSetupComplete} /> : <Navigate to="/login" />} />
-          <Route path="/login" element={!isAuthenticated ? <LoginPage onLogin={handleLogin} /> : <Navigate to="/dashboard" />} />
+          <Route path="/setup" element={setupRequired ? <SetupPage onComplete={handleSetupComplete} /> : <Navigate to="/login" replace />} />
+          <Route path="/login" element={!isAuthenticated ? <LoginPage onLogin={handleLogin} /> : <Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<ProtectedRoute isAuthenticated={isAuthenticated} isLoading={false}><Dashboard /></ProtectedRoute>} />
           <Route path="/add" element={<ProtectedRoute isAuthenticated={isAuthenticated} isLoading={false}><AddMovement /></ProtectedRoute>} />
           <Route path="/diary" element={<ProtectedRoute isAuthenticated={isAuthenticated} isLoading={false}><Diary /></ProtectedRoute>} />
@@ -88,8 +88,8 @@ export default function App() {
           <Route path="/charts" element={<ProtectedRoute isAuthenticated={isAuthenticated} isLoading={false}><Charts /></ProtectedRoute>} />
           <Route path="/dca" element={<ProtectedRoute isAuthenticated={isAuthenticated} isLoading={false}><Calculator /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute isAuthenticated={isAuthenticated} isLoading={false}><Settings /></ProtectedRoute>} />
-          <Route path="/" element={<Navigate to={isAuthenticated ? "/dashboard" : (setupRequired ? "/setup" : "/login")} />} />
-          <Route path="*" element={<Navigate to={isAuthenticated ? "/dashboard" : (setupRequired ? "/setup" : "/login")} />} />
+          <Route path="/" element={<Navigate to={isAuthenticated ? "/dashboard" : (setupRequired ? "/setup" : "/login")} replace />} />
+          <Route path="*" element={<Navigate to={isAuthenticated ? "/dashboard" : (setupRequired ? "/setup" : "/login")} replace />} />
         </Routes>
       </ToastProvider>
     </BrowserRouter>
