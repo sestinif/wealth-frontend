@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { useOnSaved } from '../components/useOnSaved';
 import PageLayout from '../components/PageLayout';
 import { useToast } from '../components/Toast';
 import { PageSkeleton } from '../components/Skeleton';
 import { api } from '../api.js';
 import DiaryView from './DiaryView';
-import { restoredBalance } from '../utils/purchase';
+import { restoredBalance, withSaved } from '../utils/purchase';
 import { formatEUR, formatUSD } from '../utils/format';
 
 // Diary is the pure history view: every purchase and every bank movement.
@@ -18,24 +19,23 @@ export default function Diary() {
   const [bankEntries, setBankEntries] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [userData, purchasesData, assetsData, cashData, entriesData] = await Promise.all([
-          api.getMe(), api.getPurchases(), api.getAssets(),
-          api.getCashPositions().catch(() => []),
-          api.getBankEntries().catch(() => []),
-        ]);
-        setUser(userData);
-        setPurchases(purchasesData);
-        setAssets(assetsData);
-        setCashPositions(cashData || []);
-        setBankEntries(entriesData || []);
-      } catch (err) { /* page shows failed state below */ }
-      finally { setLoading(false); }
-    };
-    fetchData();
-  }, []);
+  const fetchData = async () => {
+    try {
+      const [userData, purchasesData, assetsData, cashData, entriesData] = await Promise.all([
+        api.getMe(), api.getPurchases(), api.getAssets(),
+        api.getCashPositions().catch(() => null),
+        api.getBankEntries().catch(() => null),
+      ]);
+      setUser(userData);
+      setPurchases(purchasesData);
+      setAssets(assetsData);
+      setCashPositions(prev => cashData ?? prev);
+      setBankEntries(prev => entriesData ?? prev);
+    } catch (err) { /* page shows failed state below */ }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { fetchData(); }, []);
+  useOnSaved(fetchData);
 
   const handleDelete = async (id) => {
     try {
@@ -44,18 +44,20 @@ export default function Diary() {
       setPurchases(prev => prev.filter(x => x.id !== id));
       // Restore dry powder if this purchase was funded from a broker (reverses the deduction).
       if (p && p.funded_from && p.funded_amount) {
-        const pos = cashPositions.find(x => x.id === p.funded_from);
-        if (pos) {
-          const cur = (pos.currency || 'EUR').toUpperCase();
-          const restored = restoredBalance(pos, p.funded_amount);
+        // Read the balance now, not the one from when the page opened: it may have changed elsewhere.
+        const fresh = await api.getCashPositions().catch(() => null);
+        const pos = (fresh || cashPositions).find(x => x.id === p.funded_from);
+        const cur = (pos?.currency || 'EUR').toUpperCase();
+        if (pos || !fresh) {
           try {
-            await api.updateCashPosition(pos.id, pos.label, restored, cur, '', 'purchase');
-            setCashPositions(await api.getCashPositions());
+            if (!fresh) throw new Error('Balance not read');
+            const saved = await api.updateCashPosition(pos.id, pos.label, restoredBalance(pos, p.funded_amount), cur, '', 'purchase');
+            setCashPositions(withSaved(fresh, saved));
             toast(`Purchase deleted · restored to ${pos.label}`, 'success');
           } catch (e) {
             // The purchase is gone, so the user has to know the broker still shows the old balance.
-            const fmt = cur === 'USD' ? formatUSD : formatEUR;
-            toast(`Purchase deleted, but ${pos.label} wasn’t updated. Add ${fmt(p.funded_amount)} back by hand.`, 'error');
+            const back = pos ? (cur === 'USD' ? formatUSD : formatEUR)(p.funded_amount) : Number(p.funded_amount).toFixed(2);
+            toast(`Purchase deleted, but ${pos?.label || 'its broker'} wasn’t updated. Add ${back} back by hand.`, 'error');
           }
         } else {
           toast('Purchase deleted. Its broker is no longer in the list, so there was nothing to restore.', 'success');

@@ -25,6 +25,42 @@ export function restoredBalance(position, fundedAmount) {
   return cents((Number(position?.amount_eur) || 0) + Number(fundedAmount));
 }
 
+// The balance after adding money to a broker or taking it out. Below zero when there is not enough.
+export function movedBalance(position, amount, direction) {
+  return cents((Number(position?.amount_eur) || 0) + (direction === 'out' ? -amount : amount));
+}
+
+// A list with a row the server just saved: in its place when it was there, else on top.
+export const withSaved = (list, row) =>
+  (list.some(x => x.id === row.id) ? list.map(x => (x.id === row.id ? { ...x, ...row } : x)) : [row, ...list]);
+
+export const LOOKING_UP = 'Still looking up the price. Try again in a moment.';
+
+// Why a purchase cannot be saved yet, or '' when it can. While a price is being looked up, the
+// one in the field still belongs to the asset or the moment chosen before: only a typed one counts.
+export function purchaseProblem({ qty, wholeOnly, lookingUp, priceTyped, lookupError, priceEur, amountEur, date, asset }) {
+  if (!(parseFloat(qty) > 0)) return 'Enter the quantity you received';
+  if (wholeOnly && !Number.isInteger(Number(qty))) return 'Shares are whole numbers. Enter how many you bought, without decimals.';
+  if (lookingUp && !priceTyped) return LOOKING_UP;
+  if (!priceEur) return lookupError || 'Market price not available for that time';
+  if (!date || !asset || !amountEur) return 'Fill in all fields';
+  if (!(parseFloat(amountEur) > 0)) return 'Amount must be greater than zero';
+  if (!(parseFloat(priceEur) > 0)) return 'Price must be greater than zero';
+  return '';
+}
+
+// Quick Buy: amount and quantity follow each other through the price. The one typed last stays
+// as it is, the other is worked out, so they always match the price and the asset on screen.
+export function linkedAmounts({ lastEdited, amount, qty, price }) {
+  const p = parseFloat(price);
+  if (lastEdited === 'qty') {
+    const q = parseFloat(qty);
+    return { qty, amount: q > 0 && p > 0 ? (q * p).toFixed(2) : '' };
+  }
+  const a = parseFloat(amount);
+  return { amount, qty: a > 0 && p > 0 ? (a / p).toFixed(8) : '' };
+}
+
 // The request body for a new purchase. `quantity` rides along only when the
 // user typed an exact one (the amount of coin received, say): the server then
 // keeps it as it is instead of recomputing amount / price, which drifts because

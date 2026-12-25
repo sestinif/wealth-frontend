@@ -15,7 +15,8 @@ import { useToast } from '../components/Toast';
 import { PageSkeleton } from '../components/Skeleton';
 import { api } from '../api.js';
 import { formatEUR, formatUSD, formatPrice, formatDay, formatDayLong, localDay } from '../utils/format';
-import { planFunding } from '../utils/purchase';
+import { planFunding, movedBalance, withSaved, purchaseProblem, LOOKING_UP } from '../utils/purchase';
+import { pricesWith } from '../utils/newAsset';
 import { noAutofill } from '../utils/noAutofill';
 import AccountFields from '../components/AccountFields';
 import { useAccounts, refreshAccounts } from '../components/useAccounts';
@@ -138,9 +139,13 @@ export default function AddMovement() {
   // Price = market price at the entered date + time (editable); amount = quantity × price.
   // Quantity is typed (what really landed in the account), so it is stored exactly.
   useEffect(() => {
-    if (!hasAsset || !asset || !date || !time) return;
-    const ts = new Date(`${date}T${time}`).getTime() / 1000;
-    if (!ts) return;
+    const ts = hasAsset && asset && date && time ? new Date(`${date}T${time}`).getTime() / 1000 : 0;
+    if (!ts) {
+      // Nothing to look up. A price found for another moment does not hold for this one.
+      setHistState({ loading: false, error: '', note: '' });
+      if (!priceTyped.current) { setPriceEur(''); setPriceUsd(''); }
+      return;
+    }
     let cancelled = false;
     priceTyped.current = false;
     setHistState({ loading: true, error: '', note: '' });
@@ -148,6 +153,7 @@ export default function AddMovement() {
       try {
         const p = await api.getHistoricalPrice(asset, ts);
         if (cancelled) return;
+        setError(e => (e === LOOKING_UP ? '' : e));
         // A price typed while the lookup was running wins over the looked-up one.
         if (priceTyped.current) { setHistState({ loading: false, error: '', note: 'Typed by you' }); return; }
         setPriceEur(String(p.eur));
@@ -155,6 +161,7 @@ export default function AddMovement() {
         setHistState({ loading: false, error: '', note: priceNote(p, ts) });
       } catch (err) {
         if (cancelled) return;
+        setError(e => (e === LOOKING_UP ? '' : e));
         if (priceTyped.current) { setHistState({ loading: false, error: '', note: 'Typed by you' }); return; }
         setPriceEur(''); setPriceUsd('');
         setHistState({ loading: false, error: `${err.message}. Type the price yourself.`, note: '' });
@@ -170,7 +177,7 @@ export default function AddMovement() {
   }, [qty, priceEur]);
 
   const handleAssetAdded = async (newAsset) => {
-    const [updatedAssets, updatedPrices] = await Promise.all([api.getAssets(), api.getPrices()]);
+    const [updatedAssets, updatedPrices] = await Promise.all([api.getAssets(), pricesWith(api, newAsset)]);
     setAssets(updatedAssets);
     setPrices(updatedPrices);
     setAsset(newAsset.symbol);
@@ -178,16 +185,22 @@ export default function AddMovement() {
     toast(`${newAsset.symbol} added · selected for purchase`, 'success');
   };
 
+  // After a save. If only the reading fails, the saved row goes in the list by hand: an error here
+  // would look like nothing was saved, and saving again would count the money twice.
+  const reloadCash = async (saved) => {
+    const fresh = await api.getCashPositions().catch(() => null);
+    setCashPositions(prev => fresh || withSaved(prev, saved));
+  };
+
   const handleBuySubmit = async (e) => {
     e.preventDefault();
-    if (!(parseFloat(qty) > 0)) { setError('Enter the quantity you received'); return; }
-    if (wholeOnly && !Number.isInteger(Number(qty))) { setError('Shares are whole numbers. Enter how many you bought, without decimals.'); return; }
-    if (!priceEur) { setError(histState.error || 'Market price not available for that time'); return; }
-    if (!date || !asset || !amountEur || !priceEur) { setError('Fill in all fields'); return; }
+    const problem = purchaseProblem({
+      qty, wholeOnly, lookingUp: histState.loading, priceTyped: priceTyped.current, lookupError: histState.error,
+      priceEur, amountEur, date, asset,
+    });
+    if (problem) { setError(problem); return; }
     const parsedAmount = parseFloat(amountEur);
     const parsedPrice = parseFloat(priceEur);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) { setError('Amount must be greater than zero'); return; }
-    if (isNaN(parsedPrice) || parsedPrice <= 0) { setError('Price must be greater than zero'); return; }
 
     setSubmitting(true);
     try {
@@ -195,7 +208,14 @@ export default function AddMovement() {
 
       // Resolve dry-powder funding BEFORE saving, so the link + exact deducted amount
       // (in the broker's currency) are stored on the purchase and can be restored on delete.
-      const fundPos = fundedFrom ? cashPositions.find(p => p.id === fundedFrom) || null : null;
+      // The balance is read again now: this page may have been open since before it changed elsewhere.
+      let fundPos = null;
+      if (fundedFrom) {
+        const positions = await api.getCashPositions();
+        setCashPositions(positions);
+        fundPos = positions.find(p => p.id === fundedFrom);
+        if (!fundPos) { setFundedFrom(''); throw new Error('That broker is no longer in the list. Choose where the money came from.'); }
+      }
       const plan = planFunding(fundPos, parsedAmount, eurUsdRate);
 
       // The typed quantity is the source of truth (the stored price is rounded).
@@ -203,15 +223,15 @@ export default function AddMovement() {
       await api.addPurchase(date, asset, parsedAmount, parsedPrice, notes, usd, plan?.fundFrom ?? null, plan?.deducted ?? 0, exactQty);
 
       if (plan) {
+        const fmt = plan.currency === 'USD' ? formatUSD : formatEUR;
         try {
-          await api.updateCashPosition(fundPos.id, fundPos.label, plan.newBalance, plan.currency, '', 'purchase');
-          setCashPositions(await api.getCashPositions());
-          toast(`${formatEUR(parsedAmount)} deployed from ${fundPos.label}`, 'success');
+          const saved = await api.updateCashPosition(fundPos.id, fundPos.label, plan.newBalance, plan.currency, '', 'purchase');
+          await reloadCash(saved);
+          toast(`${fmt(plan.deducted)} deployed from ${fundPos.label}`, 'success');   // what was really there
         } catch (e) {
           // The purchase is saved, so say plainly that the broker is now out of step.
           // Silent, it left the balance too high and deleting the purchase later
           // would have put back money that was never taken.
-          const fmt = plan.currency === 'USD' ? formatUSD : formatEUR;
           toast(`Purchase saved, but ${fundPos.label} wasn’t updated. Set its balance to ${fmt(plan.newBalance)} by hand.`, 'error');
         }
       }
@@ -258,8 +278,9 @@ export default function AddMovement() {
     const amount = beDirection === 'out' ? -Math.abs(raw) : Math.abs(raw);
     setBeSubmitting(true);
     try {
-      await api.addBankEntry(activeBank, beDate, amount, beCurrency, beNote.trim());
-      setBankEntries(await api.getBankEntries());
+      const saved = await api.addBankEntry(activeBank, beDate, amount, beCurrency, beNote.trim());
+      const fresh = await api.getBankEntries().catch(() => null);   // see reloadCash
+      setBankEntries(prev => fresh || withSaved(prev, saved));
       setBeAmount(''); setBeNote('');
       toast(`${activeBank} updated`, 'success');
       if (isNewBank) {
@@ -273,7 +294,7 @@ export default function AddMovement() {
   const handleBankEntryDelete = async (id) => {
     try {
       await api.deleteBankEntry(id);
-      setBankEntries(await api.getBankEntries());
+      setBankEntries(prev => prev.filter(en => en.id !== id));
     } catch (err) { toast(err.message, 'error'); }
   };
 
@@ -297,30 +318,39 @@ export default function AddMovement() {
   const handleCashSubmit = async (e) => {
     e.preventDefault();
     const amount = parseFloat(String(cpAmount).replace(',', '.'));
+    let saved;
     setCpSubmitting(true);
     try {
       if (cpEditId) {
         // "Edit amount" from the broker sheet: set the exact balance.
         if (!cpLabel.trim()) { toast('Enter a broker name', 'error'); return; }
         if (isNaN(amount) || amount < 0) { toast('Enter a valid amount', 'error'); return; }
-        await api.updateCashPosition(cpEditId, cpLabel.trim(), amount, cpCurrency);
+        saved = await api.updateCashPosition(cpEditId, cpLabel.trim(), amount, cpCurrency);
         toast('Dry powder updated', 'success');
       } else if (cpIsNew) {
         if (!cpName) { toast('Enter a broker name', 'error'); return; }
         if (isNaN(amount) || amount <= 0) { toast('Enter a valid amount', 'error'); return; }
         if (!cpAccount && badLink(cpName)) { toast('That link is not a web address', 'error'); return; }
         // A broker with this name and currency already there gets topped up, not duplicated.
-        const saved = await api.addCashPosition(cpName, amount, cpCurrency);
+        saved = await api.addCashPosition(cpName, amount, cpCurrency);
         setCpTarget(saved?.id || '');
         toast(`${formatAmount(amount, cpCurrency)} added to ${cpName}`, 'success');
         if (!cpAccount) await saveNewAccount(cpName, 'broker');
       } else {
         if (isNaN(amount) || amount <= 0) { toast('Enter a valid amount', 'error'); return; }
-        if (cpAfter < 0) { toast(`${cpPos.label} only holds ${formatAmount(cpPos.amount_eur, cpCur)}`, 'error'); return; }
-        await api.updateCashPosition(cpPos.id, cpPos.label, Number(cpAfter.toFixed(2)), cpCur);
-        toast(`${formatAmount(amount, cpCur)} ${cpDirection === 'out' ? 'taken out of' : 'added to'} ${cpPos.label}`, 'success');
+        // Read again: added to the balance this page loaded, it would undo a change made elsewhere.
+        const positions = await api.getCashPositions();
+        const pos = positions.find(p => p.id === cpPos.id);
+        setCashPositions(positions);
+        if (!pos) { toast(`${cpPos.label} is no longer in the list`, 'error'); return; }
+        const cur = (pos.currency || 'EUR').toUpperCase();
+        if (cur !== cpCur) { toast(`${pos.label} is now in ${cur}. Check the amount and try again.`, 'error'); return; }
+        const after = movedBalance(pos, amount, cpDirection);
+        if (after < 0) { toast(`${pos.label} only holds ${formatAmount(pos.amount_eur, cur)}`, 'error'); return; }
+        saved = await api.updateCashPosition(pos.id, pos.label, after, cur);
+        toast(`${formatAmount(amount, cur)} ${cpDirection === 'out' ? 'taken out of' : 'added to'} ${pos.label}`, 'success');
       }
-      setCashPositions(await api.getCashPositions());
+      await reloadCash(saved);
       resetCpForm();
     } catch (err) { toast(err.message, 'error'); }
     finally { setCpSubmitting(false); }

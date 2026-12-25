@@ -10,6 +10,7 @@ import Money from '../components/Money';
 import { formatEUR, formatUSD, formatPrice, formatDay, formatDayLong, formatMonth } from '../utils/format';
 import { buildLedger, filterLedger, groupByMonth, ledgerStats } from '../utils/ledger';
 import { assetColor } from '../utils/marks';
+import { parseAmount, unitPriceText } from '../utils/amount';
 
 const TABS = [
   { key: 'all', label: 'All' },
@@ -33,19 +34,23 @@ export default function DiaryView({ purchases, assets, bankEntries, cashPosition
 
   const startEdit = (p) => {
     setError('');
-    setForm({ date: p.date, quantity: String(p.quantity), amount: String(p.amount_eur), price: String(p.price_eur), notes: p.notes || '' });
+    // A price under half a cent is stored as 0: work it out again, or not even the note could be saved.
+    const price = p.price_eur > 0 ? String(p.price_eur) : unitPriceText(p.amount_eur, p.quantity);
+    setForm({ date: p.date, quantity: String(p.quantity), amount: String(p.amount_eur), price, notes: p.notes || '' });
   };
   const setField = (k, v) => setForm(f => {
     const n = { ...f, [k]: v };
     // Price follows amount / quantity until it is typed by hand.
     if (k === 'quantity' || k === 'amount') {
-      const q = parseFloat(n.quantity), a = parseFloat(n.amount);
-      if (q > 0 && a > 0) n.price = String(Math.round((a / q) * 100) / 100);
+      n.price = unitPriceText(parseAmount(n.amount), parseAmount(n.quantity)) || n.price;
     }
     return n;
   });
   const save = async (p) => {
-    const v = { date: form.date, quantity: parseFloat(form.quantity), amount: parseFloat(form.amount), price: parseFloat(form.price), notes: form.notes };
+    const typed = [form.quantity, form.amount, form.price];
+    if (typed.some(t => t.trim() && Number.isNaN(parseAmount(t)))) { setError('One of the numbers is not clear. Write it like 1250.50'); return; }
+    const [quantity, amount, price] = typed.map(parseAmount);
+    const v = { date: form.date, quantity, amount, price, notes: form.notes };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || !(v.quantity > 0) || !(v.amount > 0) || !(v.price > 0)) {
       setError('Date, quantity, amount and price are all required.'); return;
     }

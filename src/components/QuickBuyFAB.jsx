@@ -6,6 +6,8 @@ import Icon from './Icon';
 import { formatPrice, localDay } from '../utils/format';
 import { assetColor } from '../utils/marks';
 import { noAutofill } from '../utils/noAutofill';
+import { linkedAmounts } from '../utils/purchase';
+import { announceSaved } from './useOnSaved';
 
 export default function QuickBuyFAB() {
   const toast = useToast();
@@ -13,14 +15,15 @@ export default function QuickBuyFAB() {
   const [assets, setAssets] = useState([]);
   const [prices, setPrices] = useState({});
   const [asset, setAsset] = useState('');
-  const [amountEur, setAmountEur] = useState('');
-  const [qty, setQty] = useState('');
+  const [typedAmount, setTypedAmount] = useState('');
+  const [typedQty, setTypedQty] = useState('');
   const [notes, setNotes] = useState('');
   const [useLivePrice, setUseLivePrice] = useState(true);
   const [priceEur, setPriceEur] = useState('');
   const [priceUsd, setPriceUsd] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [lastEdited, setLastEdited] = useState('amount');
+  const { amount: amountEur, qty } = linkedAmounts({ lastEdited, amount: typedAmount, qty: typedQty, price: priceEur });
 
   useEffect(() => {
     if (!open) return;
@@ -30,12 +33,13 @@ export default function QuickBuyFAB() {
     }).catch(() => {});
   }, [open]);
 
-  useEffect(() => {
-    if (useLivePrice && asset && prices[asset]) {
-      setPriceEur((prices[asset].eur || '').toString());
-      setPriceUsd((prices[asset].usd || '').toString());
-    }
-  }, [asset, useLivePrice, prices]);
+  // Empty when there is no live price: the one of another asset must not stay in its place.
+  const showLivePrice = (symbol) => {
+    setPriceEur(String(prices[symbol]?.eur || ''));
+    setPriceUsd(String(prices[symbol]?.usd || ''));
+  };
+  useEffect(() => { if (useLivePrice) showLivePrice(asset); }, [asset, useLivePrice, prices]);
+  const pickAsset = (symbol) => { if (symbol !== asset) { setAsset(symbol); showLivePrice(symbol); } };
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
@@ -45,21 +49,11 @@ export default function QuickBuyFAB() {
 
   const currentAsset = assets.find(a => a.symbol === asset);
 
-  const handleAmount = (v) => {
-    setAmountEur(v); setLastEdited('amount');
-    const p = parseFloat(priceEur); const a = parseFloat(v);
-    if (p > 0 && a > 0) setQty((a / p).toFixed(8));
-    else if (!v) setQty('');
-  };
-  const handleQty = (v) => {
-    setQty(v); setLastEdited('qty');
-    const p = parseFloat(priceEur); const q = parseFloat(v);
-    if (p > 0 && q > 0) setAmountEur((q * p).toFixed(2));
-    else if (!v) setAmountEur('');
-  };
+  const handleAmount = (v) => { setTypedAmount(v); setLastEdited('amount'); };
+  const handleQty = (v) => { setTypedQty(v); setLastEdited('qty'); };
 
   const resetForm = () => {
-    setAmountEur(''); setQty(''); setNotes(''); setLastEdited('amount');
+    setTypedAmount(''); setTypedQty(''); setNotes(''); setLastEdited('amount');
     setPriceEur(''); setPriceUsd(''); setUseLivePrice(true);
   };
 
@@ -88,6 +82,7 @@ export default function QuickBuyFAB() {
       const amount = wholeOnly ? Number((shares * parsedPrice).toFixed(2)) : parsedAmount;
       await api.addPurchase(today, asset, amount, parsedPrice, notes, usd, null, 0, exactQty);
       toast(`${asset} purchase recorded`, 'success');
+      announceSaved();
       resetForm();
       setOpen(false);
     } catch (err) {
@@ -129,7 +124,7 @@ export default function QuickBuyFAB() {
                     <button
                       key={a.symbol} type="button"
                       className={`fab-asset-chip ${asset === a.symbol ? 'active' : ''}`}
-                      onClick={() => setAsset(a.symbol)}
+                      onClick={() => pickAsset(a.symbol)}
                     >
                       <AssetBadge asset={a.symbol} color={assetColor(a)} />
                     </button>
@@ -176,19 +171,8 @@ export default function QuickBuyFAB() {
                   <input {...noAutofill('wealth-buy-price-eur')}
                     type="number" step="any" className="form-input"
                     value={priceEur}
-                    onChange={e => {
-                      setPriceEur(e.target.value);
-                      const p = parseFloat(e.target.value);
-                      if (p > 0) {
-                        if (lastEdited === 'amount') {
-                          const a = parseFloat(amountEur);
-                          if (a > 0) setQty((a / p).toFixed(8));
-                        } else {
-                          const q = parseFloat(qty);
-                          if (q > 0) setAmountEur((q * p).toFixed(2));
-                        }
-                      }
-                    }}
+                    // The live dollar price does not go with a euro price typed by hand.
+                    onChange={e => { setPriceEur(e.target.value); setPriceUsd(''); }}
                     placeholder="0.00"
                   />
                 </div>

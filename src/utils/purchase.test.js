@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planFunding, purchaseBody, restoredBalance } from './purchase.js';
+import {
+  planFunding, purchaseBody, restoredBalance, movedBalance, withSaved, purchaseProblem, linkedAmounts, LOOKING_UP,
+} from './purchase.js';
 
 const eurBroker = { id: 'b1', label: 'Trade Republic', amount_eur: 1000, currency: 'EUR' };
 const usdBroker = { id: 'b2', label: 'Bybit', amount_eur: 500, currency: 'USD' };
@@ -69,4 +71,56 @@ test('the purchase request keeps the field names the server expects', () => {
       price_usd: 54000, notes: 'dca', funded_from: 'b1', funded_amount: 100,
     },
   );
+});
+
+test('money moved on a broker adds up in cents, and shows when there is not enough', () => {
+  assert.equal(movedBalance(eurBroker, 0.1, 'in'), 1000.1);
+  assert.equal(movedBalance({ amount_eur: 0.3 }, 0.1, 'out'), 0.2);
+  assert.equal(movedBalance(eurBroker, 1000, 'out'), 0);
+  assert.ok(movedBalance(eurBroker, 1000.01, 'out') < 0);
+});
+
+test('a saved row takes its place in the list, or goes on top when it is new', () => {
+  const list = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }];
+  assert.deepEqual(withSaved(list, { id: 'b', n: 3 }), [{ id: 'a', n: 1 }, { id: 'b', n: 3 }]);
+  assert.deepEqual(withSaved(list, { id: 'c', n: 9 }).map(x => x.id), ['c', 'a', 'b']);
+});
+
+const ready = { qty: '100', wholeOnly: false, lookingUp: false, priceTyped: false, lookupError: '', priceEur: '0.74', amountEur: '74.00', date: '2026-12-25', asset: 'AERO' };
+
+test('a complete purchase can be saved', () => {
+  assert.equal(purchaseProblem(ready), '');
+});
+
+test('the price of the asset chosen before is never saved on the new one', () => {
+  // BTC's 75,500 is still in the field while AERO's price is on its way.
+  const waiting = { ...ready, lookingUp: true, priceEur: '75500', amountEur: '7550000.00' };
+  assert.equal(purchaseProblem(waiting), LOOKING_UP);
+  assert.equal(purchaseProblem({ ...waiting, priceTyped: true }), '');
+});
+
+test('what is missing is said, in the order of the form', () => {
+  assert.match(purchaseProblem({ ...ready, qty: '' }), /quantity/);
+  assert.match(purchaseProblem({ ...ready, qty: '1.5', wholeOnly: true }), /whole numbers/);
+  assert.equal(purchaseProblem({ ...ready, priceEur: '', lookupError: 'No price that day' }), 'No price that day');
+  assert.match(purchaseProblem({ ...ready, date: '' }), /all fields/);
+  assert.match(purchaseProblem({ ...ready, amountEur: '0.00' }), /Amount/);
+  assert.match(purchaseProblem({ ...ready, priceEur: '-1' }), /Price/);
+});
+
+test('changing asset after typing a quantity changes the amount, not the quantity', () => {
+  const typed = { lastEdited: 'qty', qty: '2', amount: '' };
+  assert.deepEqual(linkedAmounts({ ...typed, price: '3000' }), { qty: '2', amount: '6000.00' });
+  assert.deepEqual(linkedAmounts({ ...typed, price: '150' }), { qty: '2', amount: '300.00' });
+});
+
+test('changing asset after typing an amount changes the quantity, not the amount', () => {
+  const typed = { lastEdited: 'amount', qty: '', amount: '100' };
+  assert.deepEqual(linkedAmounts({ ...typed, price: '50000' }), { amount: '100', qty: '0.00200000' });
+  assert.deepEqual(linkedAmounts({ ...typed, price: '50' }), { amount: '100', qty: '2.00000000' });
+});
+
+test('without a price the other figure stays empty instead of keeping an old one', () => {
+  assert.deepEqual(linkedAmounts({ lastEdited: 'qty', qty: '2', amount: '6000', price: '' }), { qty: '2', amount: '' });
+  assert.deepEqual(linkedAmounts({ lastEdited: 'amount', qty: '2', amount: '', price: '50' }), { amount: '', qty: '' });
 });
