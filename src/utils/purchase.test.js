@@ -32,8 +32,9 @@ test('cents survive the arithmetic', () => {
   assert.equal(plan.newBalance, 0.2);
 });
 
-test('with no rate a dollar broker is treated at face value, like everywhere else in the app', () => {
-  assert.equal(planFunding(usdBroker, 100, null).deducted, 100);
+test('with no rate a dollar broker is refused, not treated at face value', () => {
+  assert.throws(() => planFunding(usdBroker, 100, null), /No exchange rate right now/);
+  assert.equal(planFunding(eurBroker, 100, null).deducted, 100);
 });
 
 test('no broker, no plan', () => {

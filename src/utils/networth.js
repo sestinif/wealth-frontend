@@ -9,11 +9,22 @@ export function eurUsdRate(prices = {}) {
   return null;
 }
 
-// USD → EUR with the derived rate. Without a rate (prices unavailable) the
-// amount counts at face value, as the app has always done.
+export const isDollars = (currency) => (currency || 'EUR').toUpperCase() === 'USD';
+
+// USD → EUR with the derived rate. Without a rate (prices unavailable) it is null: how many euros
+// they are is not known, and dollars never count as euros.
 export function toEur(amount, currency, rate) {
   const n = Number(amount) || 0;
-  return (currency || 'EUR').toUpperCase() === 'USD' && rate ? n / rate : n;
+  if (!isDollars(currency)) return n;
+  return rate ? n / rate : null;
+}
+
+// Adds up amounts that may be in dollars: { eur, usd }. `usd` is what could not be converted.
+export function sumEur(rows, rate) {
+  return rows.reduce((t, { amount, currency }) => {
+    const eur = toEur(amount, currency, rate);
+    return eur === null ? { ...t, usd: t.usd + (Number(amount) || 0) } : { ...t, eur: t.eur + eur };
+  }, { eur: 0, usd: 0 });
 }
 
 const isCrypto = (a) => a.asset_type === 'crypto' || a.asset_type === 'dex_token';
@@ -29,13 +40,15 @@ export function computeNetWorth({ summary, assets = [], prices = {}, networth, c
   const cryptoAssets = mainAssets.filter(isCrypto);
   const stockAssets = mainAssets.filter(a => a.asset_type === 'stock_etf');
   const accounts = networth?.external_accounts || [];
-  const cash = accounts.reduce((s, acc) => s + toEur(acc.balance, acc.currency, rate), 0);
-  const dry = (cashPositions || []).reduce((s, p) => s + toEur(p.amount_eur, p.currency, rate), 0);
+  const bank = sumEur(accounts.map(acc => ({ amount: acc.balance, currency: acc.currency })), rate);
+  const broker = sumEur((cashPositions || []).map(p => ({ amount: p.amount_eur, currency: p.currency })), rate);
+  const cash = bank.eur, dry = broker.eur;
   const portfolio = sum(mainAssets);
   return {
     rate, mainAssets, specAssets, cryptoAssets, stockAssets, accounts,
     crypto: sum(cryptoAssets), stock: sum(stockAssets), cash, dry,
     portfolio, total: portfolio + cash + dry,
+    usdLeft: bank.usd + broker.usd,   // dollars with no rate to convert them: shown apart, not in the total
   };
 }
 

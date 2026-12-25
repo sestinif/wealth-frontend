@@ -159,6 +159,7 @@ export default function Reports() {
           {mercuryOk
             ? mercuryCount !== null && <div>Mercury: {mercuryCount} {mercuryCount === 1 ? 'movement' : 'movements'} read, whole history.</div>
             : <div>Mercury did not answer, so Saved is missing its movements. Reload to try again.</div>}
+          {cf.noRate > 0 && <div>{cf.noRate} dollar {cf.noRate === 1 ? 'movement is' : 'movements are'} not in Saved: there is no exchange rate for {cf.noRate === 1 ? 'it' : 'them'} right now.</div>}
         </div>
       </>
     );

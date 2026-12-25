@@ -9,7 +9,9 @@ const cents = (n) => Number(Number(n).toFixed(2));
 export function planFunding(position, amountEur, rate) {
   if (!position) return null;
   const currency = (position.currency || 'EUR').toUpperCase();
-  const deduction = currency === 'USD' && rate ? amountEur * rate : amountEur;
+  // Taking €100 as $100 would leave the broker wrong, and the page saves right after this.
+  if (currency === 'USD' && !rate) throw new Error(`No exchange rate right now, so the dollars to take from ${position.label} can’t be worked out. Try again in a minute.`);
+  const deduction = currency === 'USD' ? amountEur * rate : amountEur;
   const oldBalance = Number(position.amount_eur) || 0;
   const newBalance = Math.max(0, oldBalance - deduction);
   return {

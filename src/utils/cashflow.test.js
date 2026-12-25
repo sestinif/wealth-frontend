@@ -60,6 +60,13 @@ test('dollars use the dated euro value from the server, the live rate only as fa
   assert.equal(month(dated, '2026-09').saved, 3011.36);
   const live = buildCashflow({ bankEntries: [{ date: '2026-09-10', amount: 1100, currency: 'USD' }], rate: 1.1 });
   assert.equal(month(live, '2026-09').saved, 1000);
+  assert.equal(live.noRate, 0);
+});
+
+test('dollars with no euro value and no rate are left out and counted', () => {
+  const cf = buildCashflow({ bankEntries: [{ date: '2026-09-10', amount: 1100, currency: 'USD' }, { date: '2026-09-11', amount: 40, currency: 'EUR' }] });
+  assert.equal(month(cf, '2026-09').saved, 40);
+  assert.equal(cf.noRate, 1);
 });
 
 test('the whole history counts, however far back', () => {
@@ -81,8 +88,8 @@ test('years add their months up, newest first', () => {
 });
 
 test('broken dates are ignored, empty input is fine', () => {
-  assert.deepEqual(buildCashflow({ purchases: [{ date: '', amount_eur: 5 }], bankEntries: [{ date: 'x', amount: 5, currency: 'EUR' }] }), { months: [], years: [] });
-  assert.deepEqual(buildCashflow(), { months: [], years: [] });
+  assert.deepEqual(buildCashflow({ purchases: [{ date: '', amount_eur: 5 }], bankEntries: [{ date: 'x', amount: 5, currency: 'EUR' }] }), { months: [], years: [], noRate: 0 });
+  assert.deepEqual(buildCashflow(), { months: [], years: [], noRate: 0 });
 });
 
 test('pickable periods run from the first year with data to today', () => {

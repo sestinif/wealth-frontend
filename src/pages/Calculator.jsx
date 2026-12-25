@@ -8,6 +8,8 @@ import { PageSkeleton } from '../components/Skeleton';
 import { useOnSaved } from '../components/useOnSaved';
 import { api } from '../api.js';
 import { formatPrice, pctText } from '../utils/format';
+import { eurUsdRate } from '../utils/networth';
+import { dcaBasis } from '../utils/dca';
 import { noAutofill } from '../utils/noAutofill';
 
 export default function Calculator() {
@@ -48,13 +50,11 @@ export default function Calculator() {
   const asset = assets.find(a => a.symbol === symbol);
   const d = symbol ? summary.by_asset[symbol] : null;
   const isCrypto = asset?.asset_type === 'crypto' || asset?.asset_type === 'dex_token';
-  const ccy = isCrypto ? 'USD' : 'EUR';
+  const { ccy, avg: dca, price: curPrice } = dcaBasis(isCrypto, d, prices[symbol], eurUsdRate(prices));
   const fmt = (v) => formatPrice(v || 0, ccy);
   const qtyFmt = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 8 });
 
-  const curPrice = isCrypto ? (prices[symbol]?.usd || 0) : (prices[symbol]?.eur || 0);
   const qty = d?.qty || 0;
-  const dca = isCrypto ? (d?.avg_price_usd || d?.avg_price || 0) : (d?.avg_price || 0);
   const costBasis = qty * dca;
   const positionValue = qty * curPrice;
   const pnlPct = costBasis > 0 ? (positionValue / costBasis - 1) * 100 : 0;

@@ -15,6 +15,7 @@ import { useToast } from '../components/Toast';
 import { PageSkeleton } from '../components/Skeleton';
 import { api } from '../api.js';
 import { formatEUR, formatUSD, formatPrice, formatDay, formatDayLong, localDay } from '../utils/format';
+import { eurUsdRate as rateOf, sumEur } from '../utils/networth';
 import { planFunding, movedBalance, withSaved, purchaseProblem, LOOKING_UP } from '../utils/purchase';
 import { pricesWith } from '../utils/newAsset';
 import { noAutofill } from '../utils/noAutofill';
@@ -115,18 +116,7 @@ export default function AddMovement() {
   }, []);
 
   // EUR↔USD rate from any asset that has both prices (same trick as the dashboard).
-  const eurUsdRate = (() => {
-    for (const sym of Object.keys(prices)) {
-      const p = prices[sym];
-      if (p?.eur > 0 && p?.usd > 0) return p.usd / p.eur;
-    }
-    return null;
-  })();
-  const toEur = (amount, currency) => {
-    const cur = (currency || 'EUR').toUpperCase();
-    if (cur === 'USD' && eurUsdRate) return amount / eurUsdRate;
-    return amount;
-  };
+  const eurUsdRate = rateOf(prices);
 
   // ============ BUY ASSET (moved verbatim from Diary) ============
 
@@ -369,7 +359,9 @@ export default function AddMovement() {
     } catch (err) { toast(err.message, 'error'); }
   };
 
-  const dryPowderTotal = cashPositions.reduce((s, p) => s + toEur(Number(p.amount_eur) || 0, p.currency), 0);
+  // Dollars with no rate to convert them are listed apart, never counted as euros.
+  const dry = sumEur(cashPositions.map(p => ({ amount: p.amount_eur, currency: p.currency })), eurUsdRate);
+  const dryPowderTotal = [dry.eur || !dry.usd ? formatEUR(dry.eur) : '', dry.usd ? formatUSD(dry.usd) : ''].filter(Boolean).join(' + ');
 
   if (loading) return <PageLayout title="Add Movement" username="" size="md"><PageSkeleton rows={6} /></PageLayout>;
   if (!user) return <div className="loading-screen"><div className="loading-error">Failed to load</div></div>;
@@ -505,12 +497,12 @@ export default function AddMovement() {
           <>
             {cashPositions.length > 0 && (
               <>
-                <div className="m-section"><span>Brokers</span><span>{formatEUR(dryPowderTotal)}</span></div>
+                <div className="m-section"><span>Brokers</span><span>{dryPowderTotal}</span></div>
                 {cashPositions.map(p => {
                   const isUsd = (p.currency || 'EUR').toUpperCase() === 'USD';
                   return (
                     <LedgerRow key={p.id} date="" avatar={<Avatar label={p.label} />} title={p.label}
-                      sub={isUsd && eurUsdRate ? `About ${formatEUR(toEur(p.amount_eur, 'USD'))}` : 'Uninvested cash'}
+                      sub={isUsd && eurUsdRate ? `About ${formatEUR(p.amount_eur / eurUsdRate)}` : 'Uninvested cash'}
                       amount={curFmt(p.currency)(p.amount_eur)} onClick={() => setCashSel(p.id)} />
                   );
                 })}

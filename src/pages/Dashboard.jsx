@@ -65,6 +65,8 @@ export default function Dashboard() {
           // The bank did not answer: its money would be missing from the day, even with other banks there.
           if (missingBanks(nw).length) return true;
           const n = computeNetWorth({ summary: d.summary, assets: a, prices: d.prices || {}, networth: nw, cashPositions: cp });
+          // Dollars with no exchange rate are not in the total: the day would be saved without them.
+          if (n.usdLeft > 0) return true;
           // A held asset with no price counts as 0 and drags the day far too low (the Nov 15 dip).
           // Skip until every price is in; the next refresh tries again.
           const by = d.summary?.by_asset || {};

@@ -1,7 +1,8 @@
 // Dev-only: swaps the methods of the real `api` object for fixture-backed ones,
 // so the real pages render in /preview.html without a login or a backend.
 // In the address: slow=1 makes every answer take 2.5 s; fail=getPrices,addPurchase makes those calls
-// fail; nobank=1 leaves the connected bank (Mercury) out, as when it does not answer.
+// fail; nobank=1 leaves the connected bank (Mercury) out, as when it does not answer; norate=1 leaves out
+// every dollar price and dollar average, so there is no euro-dollar rate.
 import * as fx from './fixtures';
 
 const ok = (value) => () => Promise.resolve(value);
@@ -43,13 +44,16 @@ export function installMockApi(api) {
   const params = new URLSearchParams(window.location.search);
   const slow = params.has('slow');
   const failing = (params.get('fail') || '').split(',');
-  const prices = { ...fx.dashboard.prices };
+  const norate = params.has('norate');
+  const eurOnly = (o, usd) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { ...v, [usd]: null }]));
+  const prices = norate ? eurOnly(fx.dashboard.prices, 'usd') : { ...fx.dashboard.prices };
+  const summary = norate ? { ...fx.dashboard.summary, by_asset: eurOnly(fx.dashboard.summary.by_asset, 'avg_price_usd') } : fx.dashboard.summary;
   const calls = {
     getMe: ok(fx.me),
     getPrices: () => Promise.resolve({ ...prices }),
     getPricesStatus: ok({ cache_age_seconds: 240 }),
     refreshPrices: () => { state.assets.forEach(a => { prices[a.symbol] ||= { eur: 100, usd: 112 }; }); return Promise.resolve({ ...prices }); },
-    getDashboard: () => Promise.resolve({ ...fx.dashboard, purchases: state.purchases }),
+    getDashboard: () => Promise.resolve({ ...fx.dashboard, prices: { ...fx.dashboard.prices, ...prices }, summary, purchases: state.purchases }),
     getNetWorth: ok(params.has('nobank')
       ? { ...fx.networth, external_accounts: fx.networth.external_accounts.filter(a => a.source === 'ledger') } : fx.networth),
     getNetworthHistory: ok(fx.history),

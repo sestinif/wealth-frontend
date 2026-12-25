@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eurUsdRate, toEur, computeNetWorth, periodSeries, portfolioSeries30d, bankCheck } from './networth.js';
+import { eurUsdRate, toEur, sumEur, computeNetWorth, periodSeries, portfolioSeries30d, bankCheck } from './networth.js';
 
 const assets = [
   { symbol: 'BTC', asset_type: 'crypto' },
@@ -23,9 +23,9 @@ test('eurUsdRate uses the first asset priced in both currencies', () => {
   assert.equal(eurUsdRate(), null);
 });
 
-test('toEur converts dollars, and falls back to face value without a rate', () => {
+test('toEur converts dollars, and without a rate does not guess', () => {
   assert.equal(toEur(1250, 'USD', 1.25), 1000);
-  assert.equal(toEur(1250, 'usd', null), 1250);
+  assert.equal(toEur(1250, 'usd', null), null);
   assert.equal(toEur(500, 'EUR', 1.25), 500);
   assert.equal(toEur('abc', 'EUR', 1.25), 0);
 });
@@ -48,9 +48,26 @@ test('computeNetWorth splits by market and converts cash', () => {
   assert.equal(nw.accounts.length, 2);
 });
 
+test('sumEur keeps apart the dollars it cannot convert', () => {
+  const rows = [{ amount: 100, currency: 'EUR' }, { amount: '50' }, { amount: 28000, currency: 'USD' }];
+  assert.deepEqual(sumEur(rows, 1.25), { eur: 22550, usd: 0 });
+  assert.deepEqual(sumEur(rows, null), { eur: 150, usd: 28000 });
+});
+
+test('without a rate $28,000 are not €28,000: they stay out of the total and are reported', () => {
+  const nw = computeNetWorth({
+    summary: { by_asset: {} },
+    networth: { external_accounts: [{ name: 'Mercury', currency: 'USD', balance: 28000 }, { name: 'Relay', currency: 'EUR', balance: 100 }] },
+    cashPositions: [{ id: 1, label: 'IBKR', amount_eur: 500, currency: 'USD' }],
+  });
+  assert.equal(nw.total, 100);
+  assert.equal(nw.usdLeft, 28500);
+});
+
 test('computeNetWorth survives missing pieces', () => {
   const nw = computeNetWorth({ summary: { by_asset: {} } });
   assert.equal(nw.total, 0);
+  assert.equal(nw.usdLeft, 0);
   assert.equal(nw.rate, null);
 });
 

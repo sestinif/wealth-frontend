@@ -142,6 +142,7 @@ export default function DashboardView({
             </div>
           </div>
           <AnimatedNumber value={nw.total * fx} prefix={isUsd ? '$' : '€'} smallDecimals className="m-nw__value" />
+          {nw.usdLeft > 0 && <div className="m-note">+ {formatUSD(nw.usdLeft)} in dollars, not in this total: there is no exchange rate right now.</div>}
           {trend.series.length > 1 && (
             <>
               <div className="m-nw__delta">

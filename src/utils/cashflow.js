@@ -9,23 +9,26 @@
 // kind 'purchase' and are left out of Saved, as are currency fixes ('convert').
 // The dry powder that was already there when the log started ('opening' rows) counts
 // in the month the log began (October 2026), which is when it was set aside.
-import { toEur } from './networth.js';
+import { isDollars, toEur } from './networth.js';
 
 // How far back to ask the bank for its movements: before the bank itself existed, so
 // the whole history comes back.
 export const BANK_HISTORY_START = '2019-01-01';
 
 const cents = (n) => Math.round(n * 100) / 100;
-const eur = (row, amount, rate) => (Number.isFinite(row.amount_eur) ? row.amount_eur : toEur(amount, row.currency, rate));
+const eur = (row, amount, rate) => (Number.isFinite(row.amount_eur) ? row.amount_eur : toEur(amount, row.currency, rate) ?? 0);
+const lost = (row, rate) => !Number.isFinite(row.amount_eur) && isDollars(row.currency) && !rate;
 
 // purchases: [{date, amount_eur}]
 // bankEntries (ledger): [{date, amount, currency, amount_eur?}]   amount > 0 in, < 0 out
 // bankFlows (Mercury):  [{date, amount, currency, amount_eur?}]   same sign rule
 // dryEvents:            [{date, delta, currency, amount_eur?, opening, kind}]
-// rate: USD per 1 EUR, only used when a row has no dated amount_eur.
-// Returns { months, years }: [{ key, saved, invested }], newest first.
+// rate: USD per 1 EUR, only used when a row has no dated amount_eur. With neither, the row can't be
+// put in euros and stays out: `noRate` says how many.
+// Returns { months, years, noRate }: [{ key, saved, invested }], newest first.
 export function buildCashflow({ purchases = [], bankEntries = [], bankFlows = [], dryEvents = [], rate = null } = {}) {
   const months = new Map();
+  let noRate = 0;
   const slot = (day) => {
     const key = String(day || '').slice(0, 7);
     if (!/^\d{4}-\d{2}$/.test(key)) return null;
@@ -39,12 +42,12 @@ export function buildCashflow({ purchases = [], bankEntries = [], bankFlows = []
   }
   for (const b of [...bankEntries, ...bankFlows]) {
     const m = slot(b.date);
-    if (m) m.saved += eur(b, b.amount, rate);
+    if (m) { m.saved += eur(b, b.amount, rate); noRate += lost(b, rate); }
   }
   for (const e of dryEvents) {
     if (e.kind && e.kind !== 'manual') continue;
     const m = slot(e.date);
-    if (m) m.saved += eur(e, e.delta, rate);
+    if (m) { m.saved += eur(e, e.delta, rate); noRate += lost(e, rate); }
   }
 
   const row = (key, t) => ({ key, saved: cents(t.saved), invested: cents(t.invested) });
@@ -55,6 +58,7 @@ export function buildCashflow({ purchases = [], bankEntries = [], bankFlows = []
     years.set(k.slice(0, 4), { saved: y.saved + t.saved, invested: y.invested + t.invested });
   }
   return {
+    noRate,
     months: [...months].map(([k, t]) => row(k, t)).sort(newestFirst),
     years: [...years].map(([k, t]) => row(k, t)).sort(newestFirst),
   };
