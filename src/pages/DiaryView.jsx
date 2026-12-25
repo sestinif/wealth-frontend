@@ -10,7 +10,7 @@ import Money from '../components/Money';
 import { formatEUR, formatUSD, formatPrice, formatDay, formatDayLong, formatMonth } from '../utils/format';
 import { buildLedger, filterLedger, groupByMonth, ledgerStats } from '../utils/ledger';
 import { assetColor } from '../utils/marks';
-import { parseAmount, unitPriceText } from '../utils/amount';
+import { parseAmount, parseMoney, unitPriceText } from '../utils/amount';
 
 const TABS = [
   { key: 'all', label: 'All' },
@@ -42,14 +42,14 @@ export default function DiaryView({ purchases, assets, bankEntries, cashPosition
     const n = { ...f, [k]: v };
     // Price follows amount / quantity until it is typed by hand.
     if (k === 'quantity' || k === 'amount') {
-      n.price = unitPriceText(parseAmount(n.amount), parseAmount(n.quantity)) || n.price;
+      n.price = unitPriceText(parseMoney(n.amount), parseAmount(n.quantity)) || n.price;
     }
     return n;
   });
   const save = async (p) => {
-    const typed = [form.quantity, form.amount, form.price];
-    if (typed.some(t => t.trim() && Number.isNaN(parseAmount(t)))) { setError('One of the numbers is not clear. Write it like 1250.50'); return; }
-    const [quantity, amount, price] = typed.map(parseAmount);
+    const typed = [parseAmount(form.quantity), parseMoney(form.amount), parseMoney(form.price)];
+    if ([form.quantity, form.amount, form.price].some((t, i) => t.trim() && Number.isNaN(typed[i]))) { setError('One of the numbers is not clear. Write it like 1250.50'); return; }
+    const [quantity, amount, price] = typed;
     const v = { date: form.date, quantity, amount, price, notes: form.notes };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || !(v.quantity > 0) || !(v.amount > 0) || !(v.price > 0)) {
       setError('Date, quantity, amount and price are all required.'); return;

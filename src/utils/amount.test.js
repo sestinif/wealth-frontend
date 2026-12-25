@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAmount, unitPriceText } from './amount.js';
+import { parseAmount, parseMoney, unitPriceText } from './amount.js';
 
 const reads = (cases) => { for (const [text, n] of cases) assert.equal(parseAmount(text), n, JSON.stringify(text)); };
 const refuses = (list) => { for (const text of list) assert.ok(Number.isNaN(parseAmount(text)), JSON.stringify(text)); };
@@ -42,4 +42,13 @@ test('no amount or no quantity gives no price', () => {
   assert.equal(unitPriceText(0, 5), '');
   assert.equal(unitPriceText(5, 0), '');
   assert.equal(unitPriceText(NaN, 1), '');
+});
+
+test('"1.234" euros is asked again, not saved as 1.23', () => {
+  assert.ok(Number.isNaN(parseMoney('1.234')));
+  assert.ok(Number.isNaN(parseMoney('66.300')));
+  assert.equal(parseMoney('1.234,50'), 1234.5);
+  assert.equal(parseMoney('1234.5'), 1234.5);
+  assert.equal(parseMoney('0.066'), 0.066);
+  assert.equal(parseAmount('1.234'), 1.234);   // a quantity can be
 });

@@ -14,6 +14,9 @@ export function parseAmount(text) {
   return NaN;
 }
 
+// The same for money, which has two decimals: "1.234" is far more likely 1234 than 1.23. Ask again.
+export const parseMoney = (text) => (/^[1-9]\d{0,2}\.\d{3}$/.test(String(text ?? '').trim()) ? NaN : parseAmount(text));
+
 // Price of one unit, as text for a form: cents from 1 up, six significant digits below 1
 // (two decimals would turn a token at 0.0664 into 0.07, and one at 0.00001 into 0).
 export function unitPriceText(amount, quantity) {
