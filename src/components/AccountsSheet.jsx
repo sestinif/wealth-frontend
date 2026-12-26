@@ -10,7 +10,7 @@ import { useToast } from './Toast';
 import { useAccounts, refreshAccounts } from './useAccounts';
 import { api } from '../api.js';
 import { accountRows, cleanLink, linkFor, logoUrl, siteOf } from '../utils/accounts';
-import { formatEUR, formatUSD } from '../utils/format';
+import OwnMoney from './OwnMoney';
 import { noAutofill } from '../utils/noAutofill';
 
 const GROUPS = [{ kind: 'bank', label: 'Banks' }, { kind: 'broker', label: 'Brokers' }];
@@ -117,7 +117,7 @@ export default function AccountsSheet({ open, onClose }) {
                     <span className="m-acct__name">{item.name}</span>
                     <span className="m-acct__domain">{item.url ? [item.owner, item.site].filter(Boolean).join(' · ') : 'Add its link'}</span>
                   </span>
-                  <span className="m-acct__bal">{item.balance ? (item.balance.currency === 'USD' ? formatUSD : formatEUR)(item.balance.amount) : ''}</span>
+                  <span className="m-acct__bal">{item.balance ? <OwnMoney value={item.balance.amount} currency={item.balance.currency} /> : ''}</span>
                   <span className="m-acct__go"><Icon name={icon} size={15} /></span>
                 </>
               );

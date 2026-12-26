@@ -6,7 +6,8 @@ import { api } from '../api.js';
 import { useOnSaved } from '../components/useOnSaved';
 import { getDisplayName } from '../utils/user';
 import { computeNetWorth, bankCheck } from '../utils/networth';
-import DashboardView from './DashboardView';
+import DashboardView, { greeting } from './DashboardView';
+import PageFailed from '../components/PageFailed';
 
 const BANKS_KEY = 'wealth_banks_seen';
 // The connected banks missing from this answer that were there before (kept per browser).
@@ -32,6 +33,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [cacheAge, setCacheAge] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [silent, setSilent] = useState([]);   // connected banks that did not answer this time
 
   // True when the page now shows what the server has.
   const refresh = async () => {
@@ -53,6 +55,8 @@ export default function Dashboard() {
       setNetworth(prev => nw ?? prev);
       setCashPositions(prev => cp ?? prev);
       setCacheAge(s?.cache_age_seconds);
+      const missing = nw ? missingBanks(nw) : [];
+      if (nw) setSilent(missing);
       api.getMarketInfo().then(setMarketInfo).catch(() => {});
       api.getNetworthHistory().then(h => setHistory(h || [])).catch(() => {});
 
@@ -63,7 +67,7 @@ export default function Dashboard() {
       if (!snapshotDone.current && nw && cp) {
         try {
           // The bank did not answer: its money would be missing from the day, even with other banks there.
-          if (missingBanks(nw).length) return true;
+          if (missing.length) return true;
           const n = computeNetWorth({ summary: d.summary, assets: a, prices: d.prices || {}, networth: nw, cashPositions: cp });
           // Dollars with no exchange rate are not in the total: the day would be saved without them.
           if (n.usdLeft > 0) return true;
@@ -112,11 +116,11 @@ export default function Dashboard() {
   };
 
   if (loading) return <PageLayout title="Dashboard" username=""><DashboardSkeleton /></PageLayout>;
-  if (!data || !user) return <div className="loading-screen"><div className="loading-error">Failed to load</div></div>;
+  if (!data || !user) return <PageFailed title="Dashboard" onRetry={() => { setLoading(true); refresh().finally(() => setLoading(false)); }} />;
 
   return (
-    <PageLayout title="Dashboard" username={user.username}>
-      <DashboardView displayName={getDisplayName(user.username)} data={data} assets={assets}
+    <PageLayout title="Dashboard" heading={greeting(getDisplayName(user.username))} username={user.username}>
+      <DashboardView displayName={getDisplayName(user.username)} silentBanks={silent} data={data} assets={assets}
         networth={networth} cashPositions={cashPositions} history={history} marketInfo={marketInfo}
         cacheAge={cacheAge} refreshing={refreshing} onRefresh={forceRefresh} onToggleTracking={handleToggleTracking} />
     </PageLayout>

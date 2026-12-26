@@ -20,6 +20,9 @@ import { planFunding, movedBalance, withSaved, purchaseProblem, LOOKING_UP } fro
 import { pricesWith } from '../utils/newAsset';
 import { noAutofill } from '../utils/noAutofill';
 import AccountFields from '../components/AccountFields';
+import AssetPicker from '../components/AssetPicker';
+import OwnMoney from '../components/OwnMoney';
+import PageFailed from '../components/PageFailed';
 import { useAccounts, refreshAccounts } from '../components/useAccounts';
 import { accountFor, bankChoices, brokersWithout, cleanLink, linkFor } from '../utils/accounts';
 
@@ -361,60 +364,62 @@ export default function AddMovement() {
 
   // Dollars with no rate to convert them are listed apart, never counted as euros.
   const dry = sumEur(cashPositions.map(p => ({ amount: p.amount_eur, currency: p.currency })), eurUsdRate);
-  const dryPowderTotal = [dry.eur || !dry.usd ? formatEUR(dry.eur) : '', dry.usd ? formatUSD(dry.usd) : ''].filter(Boolean).join(' + ');
 
   if (loading) return <PageLayout title="Add Movement" username="" size="md"><PageSkeleton rows={6} /></PageLayout>;
-  if (!user) return <div className="loading-screen"><div className="loading-error">Failed to load</div></div>;
+  if (!user) return <PageFailed title="Add Movement" size="md" />;
 
   const curFmt = (cur) => ((cur || 'EUR').toUpperCase() === 'USD' ? formatUSD : formatEUR);
   const bankSheetEntry = bankEntries.find(en => en.id === bankSel) || null;
   const cashSheetPos = cashPositions.find(p => p.id === cashSel) || null;
   const bankIn = bankSheetEntry ? Number(bankSheetEntry.amount) >= 0 : false;
 
+  // What the purchase on screen comes to, said before it is saved. The broker's balance after it
+  // uses the same rule as the save; with no exchange rate a dollar broker can't be worked out, and the
+  // reason is said here before the save refuses it.
+  const count = parseFloat(qty);
+  const paying = cashPositions.find(p => p.id === fundedFrom) || null;
+  let plan = null, noPlan = '';
+  if (parseFloat(amountEur) > 0) {
+    try { plan = planFunding(paying, parseFloat(amountEur), eurUsdRate); } catch (e) { noPlan = e.message; }
+  }
+  const usdPrice = parseFloat(priceUsd) > 0 ? parseFloat(priceUsd) : null;
+
   return (
     <PageLayout title="Add Movement" username={user.username} size="md">
       <PageHead title="Add Movement" />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
 
-      <div className="m-form" style={{ marginTop: 22 }}>
-
-        {/* === PURCHASE === */}
-        {tab === 'buy' && (
-          <form onSubmit={handleBuySubmit}>
-            <Field label="Asset" right={<button type="button" className="m-link" onClick={() => setShowAddAsset(true)}>New Asset</button>}>
-              <select className="form-input" value={asset} onChange={e => setAsset(e.target.value)}>
-                {assets.map(a => <option key={a.symbol} value={a.symbol}>{`${a.name || a.symbol} · ${a.symbol}`}</option>)}
-              </select>
-            </Field>
+      {/* === PURCHASE === */}
+      {tab === 'buy' && (
+        <form className="m-two" onSubmit={handleBuySubmit}>
+          <div className="m-form">
+            <AssetPicker assets={assets} value={asset} onChange={setAsset} named={false}
+              right={<button type="button" className="m-link" onClick={() => setShowAddAsset(true)}>New Asset</button>} />
 
             <Field label={wholeOnly ? 'Shares' : 'Quantity'} hint={wholeOnly ? 'Whole shares only.' : 'The exact amount you received.'}>
-              <input {...noAutofill('wealth-quantity')} className="form-input" type="number" step={wholeOnly ? 1 : 'any'} min={wholeOnly ? 1 : undefined}
+              <input {...noAutofill('wealth-quantity')} aria-label={wholeOnly ? 'Shares' : 'Quantity'} className="form-input" type="number" step={wholeOnly ? 1 : 'any'} min={wholeOnly ? 1 : undefined}
                 inputMode={wholeOnly ? 'numeric' : 'decimal'} placeholder={wholeOnly ? '0' : '0.00000000'} value={qty}
                 onChange={e => setQty(e.target.value)} />
             </Field>
 
             <div className="m-g2">
               <Field label="Date">
-                <input {...noAutofill('wealth-date')} className="form-input" type="date" value={date} onChange={e => setDate(e.target.value)} />
+                <input {...noAutofill('wealth-date')} aria-label="Date" className="form-input" type="date" value={date} onChange={e => setDate(e.target.value)} />
               </Field>
               <Field label="Time">
-                <input {...noAutofill('wealth-time')} className="form-input" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} />
+                <input {...noAutofill('wealth-time')} aria-label="Time" className="form-input" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} />
               </Field>
             </div>
 
-            <div className="m-g2">
-              <Field label="Price (€)" hint={histState.error || (histState.loading ? 'Looking up the price…' : histState.note)}>
-                <input {...noAutofill('wealth-price-eur')} className="form-input" type="number" step="any" value={priceEur} placeholder="—"
-                  onChange={e => { priceTyped.current = true; setPriceEur(e.target.value); setPriceUsd(''); setHistState(h => ({ ...h, error: '', note: 'Typed by you' })); }} />
-              </Field>
-              <Field label="Amount Invested" hint="Quantity × market price">
-                <input {...noAutofill('wealth-amount-eur-readonly')} className="form-input" type="text" readOnly value={amountEur ? formatEUR(parseFloat(amountEur)) : ''} placeholder="—" />
-              </Field>
-            </div>
+            <Field label="Price (€)" right={usdPrice ? <OwnMoney currency="USD" text={formatPrice(usdPrice, 'USD')} /> : null}
+              hint={<span className={histState.error ? 'm-down' : ''}>{histState.error || (histState.loading ? 'Looking up the price…' : histState.note)}</span>}>
+              <input {...noAutofill('wealth-price-eur')} aria-label="Price in EUR" className={`form-input ${histState.loading && !priceTyped.current ? 'is-waiting' : ''}`} type="number" step="any" value={priceEur} placeholder="—"
+                onChange={e => { priceTyped.current = true; setPriceEur(e.target.value); setPriceUsd(''); setHistState(h => ({ ...h, error: '', note: 'Typed by you' })); }} />
+            </Field>
 
             {cashPositions.length > 0 && (
-              <Field label="Funded From" hint={fundedFrom ? 'Deducted from this broker’s dry powder.' : undefined}>
-                <select className="form-input" value={fundedFrom} onChange={e => setFundedFrom(e.target.value)}>
+              <Field label="Funded From" hint={noPlan ? <span className="m-down">{noPlan}</span> : fundedFrom ? 'Deducted from this broker’s dry powder.' : undefined}>
+                <select className="form-input" aria-label="Funded From" value={fundedFrom} onChange={e => setFundedFrom(e.target.value)}>
                   <option value="">None</option>
                   {cashPositions.map(p => (
                     <option key={p.id} value={p.id}>{`${p.label} (${curFmt(p.currency)(p.amount_eur)})`}</option>
@@ -424,27 +429,45 @@ export default function AddMovement() {
             )}
 
             <Field label="Note">
-              <input {...noAutofill('wealth-notes')} className="form-input" type="text" placeholder="Optional" value={notes} onChange={e => setNotes(e.target.value)} />
+              <input {...noAutofill('wealth-notes')} aria-label="Note" className="form-input" type="text" placeholder="Optional" value={notes} onChange={e => setNotes(e.target.value)} />
             </Field>
+          </div>
 
-            <AlertMessage type="error" message={error} />
-            <button type="submit" className="btn btn--primary btn--lg btn--full" disabled={submitting}>
-              {submitting ? 'Adding…' : 'Add Purchase'}
-            </button>
-          </form>
-        )}
+          <aside className="m-card m-card--keep m-sum" aria-label="Summary">
+            <dl className="m-sum__rows">
+              <div><dt>Asset</dt><dd>{currentAsset?.name || asset || '—'}</dd></div>
+              <div><dt>{wholeOnly ? 'Shares × price' : 'Quantity × price'}</dt><dd>{count > 0 && parseFloat(priceEur) > 0 ? `${count.toLocaleString('en-US', { maximumFractionDigits: 8 })} × ${formatPrice(parseFloat(priceEur))}` : '—'}</dd></div>
+              <div><dt>When</dt><dd>{date ? formatDayLong(date) : '—'}{time ? `, ${time}` : ''}</dd></div>
+              {paying && (
+                <div><dt>{paying.label}, before and after</dt><dd>
+                  <OwnMoney value={paying.amount_eur} currency={paying.currency} />{plan && <> → <OwnMoney value={plan.newBalance} currency={plan.currency} /></>}
+                </dd></div>
+              )}
+            </dl>
+            {/* On a phone this part stays above the bottom bar: the total and the button are always there. */}
+            <div className="m-sum__act">
+              <AlertMessage type="error" message={error} />
+              <div className="m-sum__total">
+                <div className="m-label">Amount Invested</div>
+                <div className={`m-sum__fig ${amountEur ? '' : 'is-empty'}`} aria-live="polite">{formatEUR(parseFloat(amountEur) || 0)}</div>
+              </div>
+              <button type="submit" className="btn btn--primary btn--lg" disabled={submitting}>{submitting ? 'Adding…' : 'Add Purchase'}</button>
+            </div>
+          </aside>
+        </form>
+      )}
 
-        {/* === BANK === */}
-        {tab === 'bank' && (
-          <>
-            <form onSubmit={handleBankSubmit}>
+      {/* === BANK === */}
+      {tab === 'bank' && (
+        <div className="m-two">
+            <form className="m-form" onSubmit={handleBankSubmit}>
               <Field>
                 <Segmented options={[{ key: 'in', label: 'Money In' }, { key: 'out', label: 'Money Out' }]}
                   value={beDirection} onChange={setBeDirection} />
               </Field>
 
               <Field label="Bank"
-                right={activeBank && !isNewBank ? <span>Balance {curFmt(beCurrency)(bankBalance)}</span> : null}>
+                right={activeBank && !isNewBank ? <span>Balance <OwnMoney value={bankBalance} currency={beCurrency} /></span> : null}>
                 <select className="form-input" value={bank} onChange={e => { setBank(e.target.value); setNewLink(null); }}>
                   {ledgerBanks.map(b => <option key={b} value={b}>{b}</option>)}
                   <option value="__new__">New Bank…</option>
@@ -474,45 +497,45 @@ export default function AddMovement() {
             </form>
 
             {bankRecent.length > 0 && (
-              <>
+              <section aria-label={`Recent in ${activeBank}`}>
                 <div className="m-section"><span>Recent in {activeBank}</span></div>
                 {bankRecent.map(en => {
-                  const enFmt = curFmt(en.currency || 'USD');
                   const isIn = Number(en.amount) >= 0;
                   const kind = isIn ? 'Money In' : 'Money Out';
                   return (
                     <LedgerRow key={en.id} date={formatDay(en.date)} avatar={<Avatar label={en.bank} />}
                       title={en.note || kind} sub={en.note ? kind : ''}
-                      amount={`${isIn ? '+' : '−'}${enFmt(Math.abs(Number(en.amount) || 0))}`}
+                      amount={<OwnMoney lead={isIn ? '+' : '−'} value={Math.abs(Number(en.amount) || 0)} currency={en.currency || 'USD'} />}
                       tone={isIn ? 'in' : ''} onClick={() => setBankSel(en.id)} />
                   );
                 })}
-              </>
+              </section>
             )}
-          </>
-        )}
+        </div>
+      )}
 
-        {/* === DRY POWDER === */}
-        {tab === 'dry' && (
-          <>
+      {/* === DRY POWDER === */}
+      {tab === 'dry' && (
+        <div className="m-two m-two--listfirst">
             {cashPositions.length > 0 && (
-              <>
-                <div className="m-section"><span>Brokers</span><span>{dryPowderTotal}</span></div>
+              <section aria-label="Brokers">
+                <div className="m-section"><span>Brokers</span><span>
+                  {(dry.eur || !dry.usd) ? formatEUR(dry.eur) : ''}{dry.eur && dry.usd ? ' + ' : ''}{dry.usd ? <OwnMoney value={dry.usd} currency="USD" /> : ''}
+                </span></div>
                 {cashPositions.map(p => {
                   const isUsd = (p.currency || 'EUR').toUpperCase() === 'USD';
                   return (
                     <LedgerRow key={p.id} date="" avatar={<Avatar label={p.label} />} title={p.label}
                       sub={isUsd && eurUsdRate ? `About ${formatEUR(p.amount_eur / eurUsdRate)}` : 'Uninvested cash'}
-                      amount={curFmt(p.currency)(p.amount_eur)} onClick={() => setCashSel(p.id)} />
+                      amount={<OwnMoney value={p.amount_eur} currency={p.currency} />} onClick={() => setCashSel(p.id)} />
                   );
                 })}
-              </>
+              </section>
             )}
 
             {cpEditId ? (
-              <>
-                <div className="m-section"><span>Edit Broker</span></div>
-                <form onSubmit={handleCashSubmit}>
+                <form className="m-form" onSubmit={handleCashSubmit}>
+                  <div className="m-section"><span>Edit Broker</span></div>
                   <Field label="Broker">
                     <input {...noAutofill('wealth-broker-label')} className="form-input" type="text" value={cpLabel} onChange={e => setCpLabel(e.target.value)} />
                   </Field>
@@ -524,18 +547,16 @@ export default function AddMovement() {
                     {cpSubmitting ? 'Saving…' : 'Save Changes'}
                   </button>
                 </form>
-              </>
             ) : (
-              <>
-                <div className="m-section"><span>Move Money</span></div>
-                <form onSubmit={handleCashSubmit}>
+                <form className="m-form" onSubmit={handleCashSubmit}>
+                  <div className="m-section"><span>Move Money</span></div>
                   {!cpIsNew && (
                     <Field>
                       <Segmented options={[{ key: 'in', label: 'Add' }, { key: 'out', label: 'Take Out' }]}
                         value={cpDirection} onChange={setCpDirection} />
                     </Field>
                   )}
-                  <Field label="Broker" right={cpPos ? <span>Now {formatAmount(cpPos.amount_eur, cpCur)}</span> : null}>
+                  <Field label="Broker" right={cpPos ? <span>Now <OwnMoney value={cpPos.amount_eur} currency={cpCur} /></span> : null}>
                     <select className="form-input" value={cpAccount ? cpTarget : cpIsNew ? '__new__' : cpPos.id} onChange={e => { setCpTarget(e.target.value); setCpDirection('in'); setNewLink(null); }}>
                       {cashPositions.map(p => (
                         <option key={p.id} value={p.id}>{`${p.label}${(p.currency || 'EUR').toUpperCase() === 'USD' ? ' (USD)' : ''}`}</option>
@@ -560,16 +581,14 @@ export default function AddMovement() {
                       : cpDirection === 'out' ? `Take Out of ${cpPos.label}` : `Add to ${cpPos.label}`}
                   </button>
                 </form>
-              </>
             )}
-          </>
-        )}
-      </div>
+        </div>
+      )}
 
       <DetailSheet open={!!bankSheetEntry} onClose={() => setBankSel(null)}
         avatar={bankSheetEntry ? <Avatar label={bankSheetEntry.bank} /> : null}
         title={bankSheetEntry?.bank} subtitle="Bank Movement"
-        amount={bankSheetEntry ? `${bankIn ? '+' : '−'}${curFmt(bankSheetEntry.currency || 'USD')(Math.abs(Number(bankSheetEntry.amount) || 0))}` : null}
+        amount={bankSheetEntry ? <OwnMoney lead={bankIn ? '+' : '−'} value={Math.abs(Number(bankSheetEntry.amount) || 0)} currency={bankSheetEntry.currency || 'USD'} /> : null}
         rows={bankSheetEntry ? [
           { label: 'Date', value: formatDayLong(bankSheetEntry.date) },
           { label: 'Type', value: bankIn ? 'Money In' : 'Money Out' },
@@ -583,7 +602,7 @@ export default function AddMovement() {
       <DetailSheet open={!!cashSheetPos} onClose={() => setCashSel(null)}
         avatar={cashSheetPos ? <Avatar label={cashSheetPos.label} /> : null}
         title={cashSheetPos?.label} subtitle="Broker"
-        amount={cashSheetPos ? curFmt(cashSheetPos.currency)(cashSheetPos.amount_eur) : null}
+        amount={cashSheetPos ? <OwnMoney value={cashSheetPos.amount_eur} currency={cashSheetPos.currency} /> : null}
         rows={cashSheetPos ? [{ label: 'Currency', value: (cashSheetPos.currency || 'EUR').toUpperCase() }] : []}
         danger={cashSheetPos ? {
           label: 'Delete Broker',

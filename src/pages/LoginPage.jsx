@@ -53,7 +53,7 @@ export default function LoginPage({ onLogin }) {
               />
             </div>
 
-            <AlertMessage type="error" message={error} />
+            <div role="alert"><AlertMessage type="error" message={error} /></div>
 
             <button type="submit" className="btn btn--primary btn--full btn--lg" disabled={loading}>
               {loading ? 'Signing In…' : 'Sign In'}

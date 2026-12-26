@@ -3,14 +3,17 @@ import PageLayout from '../components/PageLayout';
 import PageHead from '../components/PageHead';
 import Tabs from '../components/Tabs';
 import Segmented from '../components/Segmented';
-import StatRow from '../components/StatRow';
+import GainStrip from '../components/GainStrip';
+import Icon from '../components/Icon';
+import PageFailed from '../components/PageFailed';
 import Money from '../components/Money';
 import LedgerRow from '../components/LedgerRow';
 import Avatar from '../components/Avatar';
+import AssetRow from '../components/AssetRow';
 import { PageSkeleton } from '../components/Skeleton';
 import { useOnSaved } from '../components/useOnSaved';
 import { api } from '../api.js';
-import { formatEUR, formatQty, formatDay, formatMonth, sortByDate, pctText } from '../utils/format';
+import { formatEUR, formatQty, formatDay, formatDayLong, formatMonth, sortByDate, pctText } from '../utils/format';
 import { buildCashflow, flowPeriods, BANK_HISTORY_START } from '../utils/cashflow';
 import { eurUsdRate } from '../utils/networth';
 import { assetColor } from '../utils/marks';
@@ -80,8 +83,8 @@ export default function Reports() {
     return () => { stale = true; };
   }, [tab, year, month, reload]);
 
-  if (loading) return <PageLayout title="Report" username="" size="md"><PageSkeleton rows={6} /></PageLayout>;
-  if (!user) return <div className="loading-screen"><div className="loading-error">Failed to load</div></div>;
+  if (loading) return <PageLayout title="Reports" username="" size="md"><PageSkeleton rows={6} /></PageLayout>;
+  if (!user) return <PageFailed title="Reports" size="md" />;
 
   const getDecimals = (sym) => assets.find(a => a.symbol === sym)?.decimals || 2;
   const getName = (sym) => assets.find(a => a.symbol === sym)?.name || sym;
@@ -102,29 +105,11 @@ export default function Reports() {
 
   const breakdownRow = (d) => {
     const profitPct = d.invested > 0 ? (d.value / d.invested - 1) * 100 : 0;
-    const tone = d.pnl >= 0 ? 'm-up' : 'm-down';
     return (
-      <div key={d.asset} className="m-table__row m-table__row--static">
-        <span className="m-table__name m-table__name--mark">
-          <Avatar asset={d.asset} color={getColor(d.asset)} />
-          <span className="m-row__main">
-            <span className="m-row__title">{getName(d.asset)}</span>
-            <span className="m-table__sub">{formatQty(d.qty, getDecimals(d.asset))} {d.asset}</span>
-          </span>
-        </span>
-        <span className="m-table__price m-muted">{formatEUR(d.invested)}</span>
-        <span>
-          {formatEUR(d.value)}
-          <span className={`m-table__sub m-table__phone ${tone}`}>{signedEUR(d.pnl)}</span>
-        </span>
-        <span className="m-table__profit">
-          <span className={tone}>{signedEUR(d.pnl)}</span>
-          <span className="m-table__sub">{pctText(profitPct)}</span>
-        </span>
-      </div>
+      <AssetRow key={d.asset} symbol={d.asset} name={getName(d.asset)} color={getColor(d.asset)} qty={d.qty} decimals={getDecimals(d.asset)}
+        middle={[formatEUR(d.invested)]} value={[formatEUR(d.value)]} pnl={d.pnl} pnlText={signedEUR(d.pnl)} pct={profitPct} />
     );
   };
-
 
   // Cash flow: two figures for the chosen month or year, over the whole history.
   const periods = flowPeriods(cashflow || { years: [] });
@@ -138,12 +123,6 @@ export default function Reports() {
     const sel = (byYear ? cf.years : cf.months).find(r => r.key === key) || { saved: 0, invested: 0 };
     return (
       <>
-        <div className="m-flow__head">
-          <div className="m-flow__period">{byYear ? flowYear : formatMonth(`${key}-01`)}</div>
-          <div className="m-flow__seg">
-            <Segmented options={[{ key: 'month', label: 'Month' }, { key: 'year', label: 'Year' }]} value={flowBy} onChange={setFlowBy} />
-          </div>
-        </div>
         <div className="m-flow__figures">
           <div className="m-stat">
             <div className="m-stat__label">Saved</div>
@@ -183,44 +162,64 @@ export default function Reports() {
   const showMonth = isFlow ? flowBy === 'month' : tab === 'monthly';
   const yearChoices = isFlow ? periods.years.map(y => ({ value: y, label: String(y) })) : yearOptions;
   const monthChoices = isFlow ? monthOptions.filter(o => flowMonths.includes(o.value)) : monthOptions;
-  const filters = !showYear ? null : (
-    <div style={{ display: 'flex', gap: 14 }}>
-      <select className="m-select" aria-label="Year" value={isFlow ? flowYear : year} onChange={e => setYear(parseInt(e.target.value))}>
-        {yearChoices.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-      {showMonth && (
-        <select className="m-select" aria-label="Month" value={isFlow ? flowMonth : month} onChange={e => setMonth(parseInt(e.target.value))}>
-          {monthChoices.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+  // One step back or forward among the choices the two menus offer, never past this month.
+  const pickedYear = isFlow ? flowYear : year;
+  const pickedMonth = isFlow ? flowMonth : month;
+  const years = yearChoices.map(o => o.value);
+  const now = new Date();
+  const slots = !showYear ? [] : years.flatMap(y => (showMonth
+    ? (isFlow ? periods.monthsOf(y) : monthOptions.map(o => o.value)).map(m => [y, m]) : [[y, null]]))
+    .filter(([y, m]) => y < now.getFullYear() || !m || m <= now.getMonth() + 1);
+  const at = slots.findIndex(([y, m]) => y === pickedYear && (!m || m === pickedMonth));
+  const go = (i) => () => { const [y, m] = slots[i]; setYear(y); if (m) setMonth(m); };
+  const firstDay = transactions.length ? transactions[transactions.length - 1].date : null;
+
+  const periodBar = (
+    <div className="m-period">
+      {showYear ? (
+        <div className="m-period__pick">
+          <button type="button" className="m-topbtn" aria-label="Previous period" disabled={at <= 0} onClick={at > 0 ? go(at - 1) : undefined}><Icon name="left" size={18} /></button>
+          {showMonth && (
+            <select className="m-period__sel" aria-label="Month" value={pickedMonth} onChange={e => setMonth(parseInt(e.target.value))}>
+              {monthChoices.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          )}
+          <select className="m-period__sel" aria-label="Year" value={pickedYear} onChange={e => setYear(parseInt(e.target.value))}>
+            {yearChoices.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <button type="button" className="m-topbtn" aria-label="Next period" disabled={at < 0 || at >= slots.length - 1} onClick={at >= 0 && at < slots.length - 1 ? go(at + 1) : undefined}><Icon name="right" size={18} /></button>
+        </div>
+      ) : <div className="m-period__all">{firstDay ? `Since ${formatDayLong(firstDay)}` : 'Since the first purchase'}</div>}
+      {isFlow && (
+        <div className="m-flow__seg">
+          <Segmented options={[{ key: 'month', label: 'Month' }, { key: 'year', label: 'Year' }]} value={flowBy} onChange={setFlowBy} />
+        </div>
       )}
     </div>
   );
 
   return (
-    <PageLayout title="Report" username={user.username} size="md">
-      <PageHead title="Reports">{filters}</PageHead>
+    <PageLayout title="Reports" username={user.username} size="md">
+      <PageHead title="Reports" />
 
       <Tabs
         tabs={[{ key: 'lifetime', label: 'Lifetime' }, { key: 'annual', label: 'Annual' }, { key: 'monthly', label: 'Monthly' }, { key: 'cashflow', label: 'Cash Flow' }]}
         value={tab} onChange={setTab} />
 
+      {periodBar}
       {oldNotice}
 
       {error ? (
         <div className="m-empty">
-          <div>{error}</div>
+          <div>These figures could not be loaded. Wealth did not get an answer from its server.</div>
           <button type="button" className="btn btn--primary" onClick={readAgain}>Try Again</button>
         </div>
       ) : !(isFlow ? cashflow : report) ? (
         <div className="m-empty">Loading…</div>
       ) : isFlow ? cashflowView(cashflow) : (
         <>
-          <div style={{ paddingTop: 20 }}>
-            <StatRow items={[
-              { label: 'Invested', value: <Money value={report.total_invested} /> },
-              { label: 'Current Value', value: <Money value={report.total_value} /> },
-              { label: `Profit · ${pctText(report.pnl_pct)}`, value: <Money value={report.pnl} sign />, tone: report.pnl >= 0 ? 'up' : 'down' },
-            ]} />
+          <div className="m-card m-card--keep">
+            <GainStrip invested={report.total_invested} value={report.total_value} pnl={report.pnl} pct={report.pnl_pct} />
           </div>
 
           {assetData.length === 0 ? (
@@ -238,7 +237,7 @@ export default function Reports() {
             <>
               <div className="m-section">
                 <span>Transactions in period · {transactions.length}</span>
-                <button type="button" className="m-link" onClick={() => setShowTx(!showTx)}>{showTx ? 'Hide' : 'Show'}</button>
+                <button type="button" className="m-link" aria-expanded={showTx} onClick={() => setShowTx(!showTx)}>{showTx ? 'Hide' : 'Show'}</button>
               </div>
               {showTx && transactions.map((p, i) => (
                 <LedgerRow key={p.id ?? i} date={formatDay(p.date)} avatar={<Avatar asset={p.asset} color={getColor(p.asset)} />}

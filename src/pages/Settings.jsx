@@ -9,6 +9,8 @@ import AlertMessage from '../components/AlertMessage';
 import LedgerRow from '../components/LedgerRow';
 import DetailSheet from '../components/DetailSheet';
 import Avatar from '../components/Avatar';
+import OwnMoney from '../components/OwnMoney';
+import PageFailed from '../components/PageFailed';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { api, removeToken } from '../api.js';
@@ -134,11 +136,11 @@ export default function Settings() {
     const isCrypto = asset.asset_type === 'crypto' || asset.asset_type === 'dex_token';
     const val = isCrypto ? (p.usd || p.eur || 0) : (p.eur || 0);
     if (!val || val < 0.000001) return '—';
-    return formatPrice(val, isCrypto ? 'USD' : 'EUR');
+    return <OwnMoney currency={isCrypto ? 'USD' : 'EUR'} text={formatPrice(val, isCrypto ? 'USD' : 'EUR')} />;
   };
 
   if (loading) return <PageLayout title="Settings" username="" size="md"><PageSkeleton rows={5} /></PageLayout>;
-  if (!user) return <div className="loading-screen"><div className="loading-error">Error</div></div>;
+  if (!user) return <PageFailed title="Settings" size="md" />;
 
   const typeLabel = (t) => (t === 'crypto' ? 'Crypto' : t === 'dex_token' ? 'DEX Token' : 'Stock or ETF');
   const sheetAsset = assets.find(a => a.symbol === assetSel) || null;
@@ -151,7 +153,8 @@ export default function Settings() {
 
       {/* === PORTFOLIO TAB === */}
       {tab === 'portfolio' && (
-        <div>
+        <div className="m-two m-two--even">
+          <section aria-label="Tracked Assets">
           <AlertMessage type="error" message={assetError} />
           <AlertMessage type="success" message={assetSuccess} />
 
@@ -162,8 +165,10 @@ export default function Settings() {
               amount={getPrice(asset)} onClick={() => setAssetSel(asset.symbol)} />
           ))}
 
-          <div className="m-section"><span>Add an Asset</span></div>
-          <div className="m-form">
+          </section>
+
+          <section className="m-form" aria-label="Add an Asset">
+            <div className="m-section"><span>Add an Asset</span></div>
             <Field>
               <Segmented options={[{ key: 'crypto', label: 'Crypto' }, { key: 'dex', label: 'DEX and Meme' }, { key: 'stock', label: 'Stocks and ETFs' }]}
                 value={searchType}
@@ -190,12 +195,12 @@ export default function Settings() {
                   <span className="m-row__sub">{[r.symbol, r.coingecko_id].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="m-setrow__price">
-                  {r.price_usd ? formatPrice(r.price_usd, 'USD') : r.price_eur ? formatPrice(r.price_eur) : '—'}
+                  {r.price_usd ? <OwnMoney currency="USD" text={formatPrice(r.price_usd, 'USD')} /> : r.price_eur ? formatPrice(r.price_eur) : '—'}
                 </span>
                 <button className="btn btn--primary btn--sm" disabled={adding === r.symbol} onClick={() => handleAddAsset(r)}>Add</button>
               </div>
             ))}
-          </div>
+          </section>
 
           <DetailSheet open={!!sheetAsset} onClose={() => setAssetSel(null)}
             avatar={sheetAsset ? <Avatar asset={sheetAsset.symbol} color={assetColor(sheetAsset)} /> : null}
@@ -225,15 +230,21 @@ export default function Settings() {
 
       {/* === ACCOUNT TAB === */}
       {tab === 'account' && (
-        <div className="m-form">
+        <div className="m-two m-two--even">
+          <section className="m-form" aria-label="Account">
           <div className="m-section"><span>Account</span></div>
           <FormInput label="Display Name" placeholder={user.username} value={nameInput} onChange={e => setNameInput(e.target.value)} />
           <div className="form-hint m-after">How you'd like to be greeted on the dashboard (for example Federico)</div>
-          <button className="btn btn--primary" onClick={handleSaveName} style={{ marginBottom: 20 }}>Save Name</button>
+          <button type="button" className="btn btn--ghost m-gap" onClick={handleSaveName}>Save Name</button>
           <FormInput label="Username" value={user.username} disabled />
           <FormInput label="Email" type="email" value={user.email} disabled />
           <div className="m-caption">Member since {formatDayLong(user.created_at)}</div>
 
+          <div className="m-section"><span>About</span></div>
+          <div className="m-caption m-caption--first">Wealth 3.0</div>
+          </section>
+
+          <section className="m-form" aria-label="Security">
           <div className="m-section"><span>Password</span></div>
           <form onSubmit={handleChangePassword}>
             <FormInput label="Current Password" type="password" value={oldPassword} onChange={e => setOldPassword(e.target.value)} />
@@ -246,15 +257,13 @@ export default function Settings() {
           </form>
 
           <div className="m-section"><span>Sessions</span></div>
-          <div className="m-caption" style={{ marginTop: 0, marginBottom: 12 }}>
+          <div className="m-caption m-caption--first m-gap">
             Logs out this and all other devices. You'll need to sign in again.
           </div>
-          <button className="btn btn--danger" onClick={handleLogoutAll}>
+          <button type="button" className={`btn btn--danger ${logoutArmed ? 'is-armed' : ''}`} onClick={handleLogoutAll}>
             {logoutArmed ? 'Tap Again to Confirm' : 'Log Out All Devices'}
           </button>
-
-          <div className="m-section"><span>About</span></div>
-          <div className="m-caption" style={{ marginTop: 0 }}>Wealth 3.0</div>
+          </section>
         </div>
       )}
 

@@ -23,7 +23,7 @@ import Calculator from '../pages/Calculator';
 import Settings from '../pages/Settings';
 import LoginPage from '../pages/LoginPage';
 import SetupPage from '../pages/SetupPage';
-import QuickBuyFAB from '../components/QuickBuyFAB';
+import QuickBuy from '../components/QuickBuy';
 import CommandPalette from '../components/CommandPalette';
 import AddAssetModal from '../components/AddAssetModal';
 import * as fixtures from './fixtures';
@@ -167,8 +167,8 @@ const PAGES = {
   components: () => <ComponentsDemo />,
   diary: () => <DiaryDemo />,
   // The whole page, with its loading and saving, and Quick Buy above it.
-  'diary-live': () => <><Diary /><QuickBuyFAB /></>,
-  'dashboard-live': () => <><Dashboard /><QuickBuyFAB /></>,
+  'diary-live': () => <><Diary /><QuickBuy /></>,
+  'dashboard-live': () => <><Dashboard /><QuickBuy /></>,
   'diary-empty': () => <DiaryDemo empty />,
   dashboard: () => <DashboardDemo />,
   'dashboard-bare': () => <DashboardDemo bare />,
@@ -183,7 +183,7 @@ const PAGES = {
   'settings-account': () => <Settings />,
   login: () => <LoginPage onLogin={() => {}} />,
   setup: () => <SetupPage onComplete={() => {}} />,
-  overlays: () => <Frame title="Overlays"><PageHead title="Overlays" /><QuickBuyFAB /><CommandPalette /></Frame>,
+  overlays: () => <Frame title="Overlays"><PageHead title="Overlays" /><QuickBuy /><CommandPalette /></Frame>,
   accounts: () => <Frame title="Accounts"><PageHead title="Accounts" /></Frame>,
   'asset-modal': () => <Frame title="Asset modal"><AddAssetModal existingAssets={fixtures.assets} onClose={() => {}} onAdded={() => {}} /></Frame>,
 };

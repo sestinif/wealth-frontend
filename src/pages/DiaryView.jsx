@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import PageHead from '../components/PageHead';
 import StatRow from '../components/StatRow';
 import Tabs from '../components/Tabs';
+import Sticky from '../components/Sticky';
 import LedgerRow from '../components/LedgerRow';
 import DetailSheet from '../components/DetailSheet';
 import Avatar from '../components/Avatar';
 import Money from '../components/Money';
-import { formatEUR, formatUSD, formatPrice, formatDay, formatDayLong, formatMonth } from '../utils/format';
+import OwnMoney from '../components/OwnMoney';
+import { formatEUR, formatPrice, formatDay, formatDayLong, formatMonth } from '../utils/format';
 import { buildLedger, filterLedger, groupByMonth, ledgerStats } from '../utils/ledger';
 import { assetColor } from '../utils/marks';
 import { parseAmount, parseMoney, unitPriceText } from '../utils/amount';
@@ -19,7 +21,7 @@ const TABS = [
 ];
 
 const qty = (n, max) => Number(n).toLocaleString('en-US', { maximumFractionDigits: max, useGrouping: 'always' });
-const bankMoney = (en) => ((en.currency || 'USD').toUpperCase() === 'USD' ? formatUSD : formatEUR)(Math.abs(Number(en.amount) || 0));
+const bankMoney = (en) => <OwnMoney lead={Number(en.amount) >= 0 ? '+' : '−'} value={Math.abs(Number(en.amount) || 0)} currency={en.currency || 'USD'} />;
 const direction = (en) => (Number(en.amount) >= 0 ? 'Money In' : 'Money Out');
 
 // Pure view: every purchase and bank movement in one ledger.
@@ -76,7 +78,8 @@ export default function DiaryView({ purchases, assets, bankEntries, cashPosition
       return {
         avatar: <Avatar asset={p.asset} color={assetColor(a)} />,
         title: a.name || p.asset,
-        sub: `${qty(p.quantity, 8)} ${p.asset} at ${formatPrice(p.price_eur)}${from ? ` · from ${from}` : ''}`,
+        sub: [from && `from ${from}`, p.notes].filter(Boolean).join(' · ') || p.asset,
+        cols: [`${qty(p.quantity, 8)} ${p.asset}`, formatPrice(p.price_eur)],
         subShort: `${qty(p.quantity, 5)} ${p.asset} · ${p.price_eur >= 100 ? formatEUR(p.price_eur, 0) : formatPrice(p.price_eur)}`,
         amount: formatEUR(p.amount_eur),
         tone: '',
@@ -89,7 +92,8 @@ export default function DiaryView({ purchases, assets, bankEntries, cashPosition
       title: en.bank,
       sub: en.note || direction(en),
       subShort: en.note || direction(en),
-      amount: `${isIn ? '+' : '−'}${bankMoney(en)}`,
+      cols: ['', ''],
+      amount: bankMoney(en),
       tone: isIn ? 'in' : '',
     };
   };
@@ -141,6 +145,13 @@ export default function DiaryView({ purchases, assets, bankEntries, cashPosition
   })();
 
   const last = stats.lastDate ? formatDay(stats.lastDate) : null;
+  // Speculative assets count here and not on the Dashboard: say so, or the two totals look like a mistake.
+  const withSpec = purchases.some(p => assetOf(p.asset).include_in_totals === false);
+
+  // From one row to the next without closing the sheet, in the order on screen.
+  const shown = groups.flatMap(g => g.rows.map(r => r.id));
+  const at = shown.indexOf(selected);
+  const step = (i) => (shown[i] ? () => { setError(''); setSelected(shown[i]); } : null);
 
   return (
     <>
@@ -148,11 +159,11 @@ export default function DiaryView({ purchases, assets, bankEntries, cashPosition
 
       <StatRow variant="hero"
         items={[
-          { label: 'Total Invested', value: <Money value={stats.invested} /> },
-          { label: 'Transactions', value: stats.count },
+          { label: withSpec ? 'Total Invested, speculative included' : 'Total Invested', value: <Money value={stats.invested} /> },
+          { label: 'Purchases', value: stats.count },
           { label: 'Last Purchase', value: last || '—' },
         ]}
-        note={`${stats.count} transactions${last ? ` · last purchase ${last}` : ''}`} />
+        note={`${stats.count} purchases${last ? ` · last on ${last}` : ''}`} />
 
       <Tabs tabs={TABS} value={tab} onChange={setTab}
         right={tab !== 'bank' && (
@@ -167,24 +178,26 @@ export default function DiaryView({ purchases, assets, bankEntries, cashPosition
           <div>{ledger.length === 0 ? 'No transactions yet' : 'No transactions for this filter'}</div>
           {ledger.length === 0 && <Link to="/add" className="btn btn--primary">Add Movement</Link>}
         </div>
-      ) : groups.map(g => (
-        <section key={g.key}>
-          <div className="m-month">
-            <span>{formatMonth(`${g.key}-01`)}</span>
-            <span>{g.invested > 0 ? `${formatEUR(g.invested)} invested` : ''}</span>
-          </div>
+      ) : groups.map((g, i) => (
+        <section key={g.key} aria-label={formatMonth(`${g.key}-01`)}>
+          <Sticky className={`m-month ${tab !== 'bank' ? 'm-month--cols' : ''}`}>
+            <h2>{formatMonth(`${g.key}-01`)}</h2>
+            {i === 0 && tab !== 'bank' && <><span className="m-month__col">Quantity</span><span className="m-month__col">Price</span></>}
+            <span className="m-month__sum">{g.invested > 0 ? `${formatEUR(g.invested)} invested` : ''}</span>
+          </Sticky>
           {g.rows.map(r => {
             const d = describe(r);
             return (
               <LedgerRow key={r.id} date={formatDay(r.date)} avatar={d.avatar} title={d.title}
-                sub={d.sub} subShort={d.subShort} amount={d.amount} tone={d.tone}
+                sub={d.sub} subShort={d.subShort} cols={tab !== 'bank' ? d.cols : undefined} amount={d.amount} tone={d.tone} selected={selected === r.id}
                 onClick={() => setSelected(r.id)} />
             );
           })}
         </section>
       ))}
 
-      <DetailSheet open={!!sheet} onClose={close}
+      <DetailSheet open={!!sheet} onClose={close} view={selected}
+        nav={form || shown.length < 2 ? undefined : { prev: step(at - 1), next: step(at + 1) }}
         avatar={sheet?.avatar} title={sheet?.title} subtitle={sheet?.subtitle}
         amount={sheet?.amount} rows={sheet?.form ? [] : sheet?.rows} edit={sheet?.edit} danger={sheet?.danger}>
         {sheet?.form}

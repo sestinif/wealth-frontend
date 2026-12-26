@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
 import { buildComparison, RANGES } from '../utils/history';
 import { formatDay, formatDayLong, pctText, TOOLTIP_STYLE, TOOLTIP_LABEL_STYLE, TOOLTIP_ITEM_STYLE } from '../utils/format';
-import { TONE } from '../utils/marks';
+import { axisOf } from '../utils/axis';
+import ChartCard from './ChartCard';
+import RangePick from './RangePick';
 
 const AXIS_TICK = { fill: '#8C8C8C', fontSize: 12 };
 const PORTFOLIO_COLOR = '#FFFFFF';
@@ -10,8 +12,7 @@ const PORTFOLIO_COLOR = '#FFFFFF';
 // Returns laid over each other: the portfolio and any assets you switch on, all at 0 % on the
 // same day, so the lines can be read against each other. The portfolio line is time-weighted:
 // buying more never moves it, only prices do.
-export default function ReturnsChart({ portfolio, options, prices, live, today }) {
-  const [range, setRange] = useState('1Y');
+export default function ReturnsChart({ portfolio, options, prices, live, today, range, setRange }) {
   // VUAA and BTC start switched on (any other two if they are not held); the rest are one tap away.
   const [off, setOff] = useState(() => {
     const symbols = options.map(o => o.symbol);
@@ -33,18 +34,9 @@ export default function ReturnsChart({ portfolio, options, prices, live, today }
   const tone = (v) => (v == null ? '' : v >= 0 ? 'm-up' : 'm-down');
 
   return (
-    <div className="m-card">
-      <div className="m-nw__head">
-        <div className="m-label">Returns</div>
-        <div className="m-periods">
-          {RANGES.map(([k]) => (
-            <button key={k} type="button" className={`m-periods__btn ${range === k ? 'is-active' : ''}`} onClick={() => setRange(k)}>{k}</button>
-          ))}
-        </div>
-      </div>
-
-      <p className="m-explain">How much each one has grown, or shrunk, in percent since the same starting day. White is your whole portfolio, the colours are single assets. Tap a name to show or hide it.</p>
-
+    <ChartCard title="Returns"
+      period={<RangePick options={RANGES.map(([k]) => k)} value={range} onChange={setRange} from={cmp.rows[0]?.date} to={cmp.rows[cmp.rows.length - 1]?.date} label="Returns, period" />}
+      explain="How much each one has grown, or shrunk, in percent since the same starting day. White is your whole portfolio, the colours are single assets. Tap a name to show or hide it.">
       <div className="m-legend">
         <span className="m-legend__item">
           <i style={{ background: PORTFOLIO_COLOR }} />Portfolio
@@ -60,11 +52,11 @@ export default function ReturnsChart({ portfolio, options, prices, live, today }
       </div>
 
       {cmp.rows.length > 1 ? (
-        <div className="m-nw__chart">
-          <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={cmp.rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
-              <XAxis dataKey="date" tick={AXIS_TICK} tickLine={false} axisLine={false} minTickGap={48} tickFormatter={formatDay} />
-              <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={48} tickFormatter={(v) => `${Math.round(v)}%`} domain={['auto', 'auto']} />
+        <div className="m-chart__draw m-chart__draw--tall">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={cmp.rows} margin={{ top: 8, right: 0, left: 4, bottom: 0 }}>
+              <XAxis dataKey="date" tick={AXIS_TICK} tickLine={false} axisLine={false} minTickGap={56} height={28} tickMargin={8} tickFormatter={formatDay} />
+              <YAxis orientation="right" tick={AXIS_TICK} tickLine={false} axisLine={false} width={48} {...axisOf(cmp.rows.flatMap(r => lines.map(l => r[l.key])), { prefix: '', suffix: '%' })} />
               <ReferenceLine y={0} stroke="rgba(255,255,255,0.18)" strokeDasharray="3 3" />
               <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={TOOLTIP_LABEL_STYLE} itemStyle={TOOLTIP_ITEM_STYLE}
                 cursor={{ stroke: 'rgba(255,255,255,0.25)', strokeWidth: 1 }}
@@ -78,6 +70,6 @@ export default function ReturnsChart({ portfolio, options, prices, live, today }
         </div>
       ) : <div className="m-empty">Not enough history to compare yet</div>}
       <div className="m-note">Every line starts at 0 % on {cmp.from ? formatDayLong(cmp.from) : 'the first day'}. The portfolio line leaves out the money you add.</div>
-    </div>
+    </ChartCard>
   );
 }

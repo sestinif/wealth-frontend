@@ -8,7 +8,8 @@
 import { localDay } from './format.js';
 import { PERIODS } from './networth.js';
 
-export const RANGES = [['1M', 30], ['3M', 90], ['1Y', 365], ['All', 100000]];
+// The same periods on every chart: one choice moves them all.
+export const RANGES = PERIODS.map(([k, days]) => [k, days]);
 
 export const addDays = (day, n) => {
   const d = new Date(`${day}T12:00:00Z`);
@@ -120,7 +121,7 @@ export function sma(points = [], n) {
 
 // Where a range starts: `days` back from today, but never before `floor`.
 export function rangeStart(rangeKey, today, floor) {
-  const days = (RANGES.find(r => r[0] === rangeKey) || RANGES[2])[1];
+  const days = (RANGES.find(r => r[0] === rangeKey) || RANGES[3])[1];
   const from = addDays(today, -days);
   return floor && from < floor ? floor : from;
 }

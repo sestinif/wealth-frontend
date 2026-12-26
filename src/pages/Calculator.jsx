@@ -2,8 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import PageLayout from '../components/PageLayout';
 import PageHead from '../components/PageHead';
+import AssetPicker from '../components/AssetPicker';
+import PageFailed from '../components/PageFailed';
 import StatRow from '../components/StatRow';
 import Field from '../components/Field';
+import OwnMoney from '../components/OwnMoney';
 import { PageSkeleton } from '../components/Skeleton';
 import { useOnSaved } from '../components/useOnSaved';
 import { api } from '../api.js';
@@ -44,7 +47,7 @@ export default function Calculator() {
   useEffect(() => { setBuyAmount(''); setBuyPrice(''); setTargetDca(''); setTargetPrice(''); }, [symbol]);
 
   if (loading) return <PageLayout title="DCA" username="" size="md"><PageSkeleton rows={6} /></PageLayout>;
-  if (!user || !summary) return <div className="loading-screen"><div className="loading-error">Failed to load</div></div>;
+  if (!user || !summary) return <PageFailed title="DCA Calculator" size="md" onRetry={() => { setLoading(true); fetchData(); }} />;
 
   const heldAssets = assets.filter(x => summary.by_asset[x.symbol]?.qty > 0);
   const asset = assets.find(a => a.symbol === symbol);
@@ -82,15 +85,17 @@ export default function Calculator() {
   }
   const tValid = tDca > 0 && tPrice > 0 && !tReason;
 
+  const own = (v) => <OwnMoney currency={ccy} text={fmt(v)} />;
+  const money = ({ label, name, value, set, hint }) => (
+    <Field label={label} hint={hint}>
+      <span className="m-money-in"><i aria-hidden="true">{ccy === 'USD' ? '$' : '€'}</i>
+        <input {...noAutofill(name)} aria-label={label} type="number" step="any" min="0" inputMode="decimal" className="form-input" value={value} onChange={e => set(e.target.value)} /></span>
+    </Field>
+  );
+
   return (
     <PageLayout title="DCA Calculator" username={user.username} size="md">
-      <PageHead title="DCA Calculator">
-        {heldAssets.length > 0 && (
-          <select className="m-select" aria-label="Asset" value={symbol} onChange={e => setSymbol(e.target.value)}>
-            {heldAssets.map(a => <option key={a.symbol} value={a.symbol}>{a.symbol}</option>)}
-          </select>
-        )}
-      </PageHead>
+      <PageHead title="DCA Calculator" />
 
       {heldAssets.length === 0 ? (
         <div className="m-empty">
@@ -99,48 +104,47 @@ export default function Calculator() {
         </div>
       ) : (
         <>
+          <AssetPicker assets={heldAssets} value={symbol} onChange={setSymbol} />
           <StatRow items={[
-            { label: 'Your Average', value: fmt(dca) },
-            { label: 'Quantity', value: qtyFmt(qty) },
-            { label: 'Market Price', value: fmt(curPrice) },
+            { label: 'Your Average', value: own(dca) },
+            { label: 'Market Price', value: own(curPrice) },
             { label: 'Unrealized', value: pctText(pnlPct), tone: pnlPct >= 0 ? 'up' : 'down' },
+            { label: 'Quantity', value: qtyFmt(qty) },
           ]} />
+          {ccy === 'USD' && <div className="m-caption">{symbol} is worked out in dollars: type dollars below.</div>}
 
-          <div className="m-g2 m-g2--cards">
-            <div className="m-card">
-              <div className="m-label" style={{ marginBottom: 14 }}>What-If Buy</div>
-              <Field label={`Amount (${ccy})`}>
-                <input {...noAutofill('wealth-calc-buy-amount')} type="number" step="any" className="form-input" value={buyAmount} onChange={e => setBuyAmount(e.target.value)} placeholder="1000" />
-              </Field>
-              <Field label={`Buy price (${ccy})`} hint="Leave empty to use the market price.">
-                <input {...noAutofill('wealth-calc-buy-price')} type="number" step="any" className="form-input" value={buyPrice} onChange={e => setBuyPrice(e.target.value)} placeholder={curPrice ? String(Math.round(curPrice)) : '0'} />
-              </Field>
+          <div className="m-g2 m-g2--cards m-g2--even">
+            <section className="m-card m-card--keep m-calc" aria-label="What-If Buy">
+              <h2 className="m-h2">What-If Buy</h2>
+              <div className="m-g2">
+                {money({ label: `Amount (${ccy})`, name: 'wealth-calc-buy-amount', value: buyAmount, set: setBuyAmount, hint: 'What you would spend.' })}
+                {money({ label: `Buy price (${ccy})`, name: 'wealth-calc-buy-price', value: buyPrice, set: setBuyPrice, hint: 'Leave empty to use the market price.' })}
+              </div>
               <div className="m-result">
                 <div className="m-label">New Average</div>
-                <div className="m-result__value">{bValid ? fmt(bNewDca) : '—'}</div>
-                {bValid && (
-                  <div className="m-result__meta">
-                    <span className={bDelta <= 0 ? 'm-up' : 'm-down'}>{bDelta <= 0 ? '−' : '+'}{fmt(Math.abs(bDelta))}</span> · +{qtyFmt(bAddQty)} {symbol}, {qtyFmt(bNewQty)} in total
-                  </div>
-                )}
+                <div className={`m-result__value ${bValid ? '' : 'm-muted'}`}>{bValid ? own(bNewDca) : own(dca)}</div>
+                <div className="m-result__meta">
+                  {bValid
+                    ? <><span className={bDelta <= 0 ? 'm-up' : 'm-down'}>{bDelta <= 0 ? '−' : '+'}{fmt(Math.abs(bDelta))}</span> · +{qtyFmt(bAddQty)} {symbol}, {qtyFmt(bNewQty)} in total</>
+                    : 'Your average today. Type an amount to see it move.'}
+                </div>
               </div>
-            </div>
+            </section>
 
-            <div className="m-card">
-              <div className="m-label" style={{ marginBottom: 14 }}>Reach a Target Average</div>
-              <Field label={`Target average (${ccy})`}>
-                <input {...noAutofill('wealth-calc-target-dca')} type="number" step="any" className="form-input" value={targetDca} onChange={e => setTargetDca(e.target.value)} placeholder={dca ? String(Math.round(dca * 0.9)) : '0'} />
-              </Field>
-              <Field label={`Buy price (${ccy})`} hint="Leave empty to use the market price.">
-                <input {...noAutofill('wealth-calc-target-price')} type="number" step="any" className="form-input" value={targetPrice} onChange={e => setTargetPrice(e.target.value)} placeholder={curPrice ? String(Math.round(curPrice)) : '0'} />
-              </Field>
+            <section className="m-card m-card--keep m-calc" aria-label="Reach a Target Average">
+              <h2 className="m-h2">Reach a Target Average</h2>
+              <div className="m-g2">
+                {money({ label: `Target average (${ccy})`, name: 'wealth-calc-target-dca', value: targetDca, set: setTargetDca, hint: `Below ${fmt(dca)}.` })}
+                {money({ label: `Buy price (${ccy})`, name: 'wealth-calc-target-price', value: targetPrice, set: setTargetPrice, hint: 'Leave empty to use the market price.' })}
+              </div>
               <div className="m-result">
                 <div className="m-label">You Need to Invest</div>
-                <div className="m-result__value">{tValid ? fmt(tNeed) : '—'}</div>
+                {tValid && <div className="m-result__value">{own(tNeed)}</div>}
+                {!tValid && !tReason && <div className="m-result__meta">Type the average you want and this says how much it takes.</div>}
                 {tValid && <div className="m-result__meta">+{qtyFmt(tAddQty)} {symbol} at {fmt(tPrice)}</div>}
                 {tReason && <div className="m-result__warn">{tReason}</div>}
               </div>
-            </div>
+            </section>
           </div>
         </>
       )}

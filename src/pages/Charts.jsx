@@ -1,24 +1,31 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { LineChart, Line, AreaChart, Area, BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import PageLayout from '../components/PageLayout';
-import PageHead from '../components/PageHead';
+import PageFailed from '../components/PageFailed';
+import Periods from '../components/Periods';
+import Sticky from '../components/Sticky';
+import ChartCard from '../components/ChartCard';
+import RangePick from '../components/RangePick';
+import AssetPicker from '../components/AssetPicker';
 import Money from '../components/Money';
 import { PageSkeleton } from '../components/Skeleton';
 import { useOnSaved } from '../components/useOnSaved';
 import { api } from '../api.js';
 import {
-  formatEUR, formatPrice, formatDayLong, pctText, localDay,
+  formatEUR, formatPrice, formatDay, formatDayLong, pctText, localDay,
   TOOLTIP_STYLE, TOOLTIP_LABEL_STYLE, TOOLTIP_ITEM_STYLE,
 } from '../utils/format';
 import { periodSeries, portfolioSeries30d, PERIODS } from '../utils/networth';
 import { TONE, assetColor } from '../utils/marks';
 import { buildPortfolioHistory, periodView } from '../utils/history';
+import { axisOf } from '../utils/axis';
 import ReturnsChart from '../components/ReturnsChart';
 import PriceChart from '../components/PriceChart';
 
 const AXIS_TICK = { fill: '#8C8C8C', fontSize: 12 };
 const CURSOR = { stroke: 'rgba(255,255,255,0.25)', strokeWidth: 1 };
 const tooltipProps = { contentStyle: TOOLTIP_STYLE, labelStyle: TOOLTIP_LABEL_STYLE, itemStyle: TOOLTIP_ITEM_STYLE };
+const PERIOD_KEYS = PERIODS.map(([k]) => k);
 const signedEUR = (v) => `${v >= 0 ? '+' : ''}${formatEUR(v)}`;
 const shareText = (pct) => (pct < 0.1 ? '<0.1' : pct.toFixed(1));
 
@@ -36,7 +43,12 @@ export default function Charts() {
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dcaAsset, setDcaAsset] = useState('');
-  const [period, setPeriod] = useState('1M');
+  // One period for the whole page; each chart can leave it for a while, until the page's is touched again.
+  const [all, setAll] = useState('1Y');
+  const [own, setOwn] = useState({});
+  const setPeriod = (k) => { setAll(k); setOwn({}); };
+  const of = (chart) => ({ range: own[chart] || all, setRange: (k) => setOwn(o => ({ ...o, [chart]: k })) });
+  const period = own.value || all;
   const [history, setHistory] = useState([]);
   const [priceHistory, setPriceHistory] = useState(null);
 
@@ -78,7 +90,7 @@ export default function Charts() {
   useOnSaved(fetchData);
 
   if (loading) return <PageLayout title="Charts" username=""><PageSkeleton rows={6} /></PageLayout>;
-  if (!user || !dashboard) return <div className="loading-screen"><div className="loading-error">Error</div></div>;
+  if (!user || !dashboard) return <PageFailed title="Charts" onRetry={() => { setLoading(true); fetchData(); }} />;
 
   // Portfolio value: rebuilt day by day from the purchases and the daily closes when those are in;
   // otherwise the recorded history when it is long enough, else the 30-day reconstruction.
@@ -106,38 +118,36 @@ export default function Charts() {
   const dcaData = buildDCA(dashboard, dcaAsset);
   const lastDca = dcaData[dcaData.length - 1];
 
+  const series = trend.series;
+
   return (
     <PageLayout title="Charts" username={user.username}>
-      <PageHead title="Charts" />
+      <Sticky className="m-head m-head--stick">
+        <h1 className="m-head__title">Charts</h1>
+        <Periods wide options={PERIOD_KEYS} value={all} onChange={setPeriod} label="Period of every chart" />
+      </Sticky>
 
-      <div className="m-card">
-        <div className="m-nw__head">
-          <div className="m-label">Portfolio Value</div>
-          <div className="m-periods">
-            {PERIODS.map(([k]) => (
-              <button key={k} type="button" className={`m-periods__btn ${period === k ? 'is-active' : ''}`} onClick={() => setPeriod(k)}>{k}</button>
-            ))}
-          </div>
-        </div>
-        <p className="m-explain">What everything you hold is worth, day by day. The change leaves out the money you add, so it only shows what prices did.</p>
-        <div className="m-nw__value"><Money value={lastValue} /></div>
-        {trend.series.length > 1 ? (
+      <ChartCard title="Portfolio Value"
+        period={<RangePick options={PERIOD_KEYS} value={period} onChange={of('value').setRange} from={series[0]?.date} to={series[series.length - 1]?.date} label="Portfolio Value, period" />}
+        explain="What everything you hold is worth, day by day. The change leaves out the money you add, so it only shows what prices did.">
+        <div className="m-chart__fig"><Money value={lastValue} /></div>
+        {series.length > 1 ? (
           <>
             <div className="m-nw__delta">
               <span className={`m-chip ${trend.delta >= 0 ? 'm-chip--up' : 'm-chip--down'}`}>{signedEUR(trend.delta)} · {pctText(trend.deltaPct)}</span>
               <span>{trend.label}</span>
             </div>
-            <div className="m-nw__chart">
-              <ResponsiveContainer width="100%" height={140}>
-                <AreaChart data={trend.series} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+            <div className="m-chart__draw">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={series} margin={{ top: 8, right: 0, left: 4, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
-                  <XAxis dataKey="date" hide />
-                  <YAxis hide domain={[(min) => min * 0.985, (max) => max * 1.01]} />
+                  <XAxis dataKey="date" tick={AXIS_TICK} tickLine={false} axisLine={false} minTickGap={56} tickFormatter={formatDay} height={28} tickMargin={8} />
+                  <YAxis orientation="right" width={52} tick={AXIS_TICK} tickLine={false} axisLine={false} {...axisOf(series.map(r => r.value))} />
                   <Tooltip {...tooltipProps} cursor={CURSOR}
                     formatter={(v) => [formatEUR(v), 'Portfolio']}
                     labelFormatter={(l) => formatDayLong(l)} />
                   <Area type="monotone" dataKey="value" stroke="#FFFFFF" strokeWidth={1.75} strokeLinecap="round" fill="none"
-                    dot={({ cx, cy, index }) => (index === trend.series.length - 1
+                    dot={({ cx, cy, index }) => (index === series.length - 1
                       ? <circle key="end" cx={cx} cy={cy} r={3.5} fill="#FFFFFF" stroke="#000000" strokeWidth={2} />
                       : <g key={index} />)}
                     activeDot={{ r: 3.5, fill: '#FFFFFF', stroke: '#000000', strokeWidth: 1.5 }}
@@ -153,46 +163,44 @@ export default function Charts() {
         {hasRebuilt && rebuilt.approx.length > 0 && (
           <div className="m-note">{rebuilt.approx.join(', ')} {rebuilt.approx.length > 1 ? 'are' : 'is'} counted at what you paid: there is no price history for {rebuilt.approx.length > 1 ? 'them' : 'it'}.</div>
         )}
-      </div>
+      </ChartCard>
 
       {hasRebuilt && chartOptions.length > 0 && (
         <>
-          <ReturnsChart portfolio={rebuilt.series} options={chartOptions} prices={priceHistory.assets} live={dashboard.prices} today={today} />
-          <PriceChart options={chartOptions} prices={priceHistory.assets} live={dashboard.prices} purchases={dashboard.purchases} today={today} />
+          <ReturnsChart {...of('returns')} portfolio={rebuilt.series} options={chartOptions} prices={priceHistory.assets} live={dashboard.prices} today={today} />
+          <PriceChart {...of('price')} options={chartOptions} prices={priceHistory.assets} live={dashboard.prices} purchases={dashboard.purchases} today={today} />
         </>
       )}
 
       <div className="m-g2 m-g2--cards m-g2--even">
-        <div className="m-card">
-          <div className="m-label">Distribution</div>
-          <p className="m-explain">How your portfolio is split between assets, by what each one is worth now.</p>
+        <ChartCard title="Distribution" period="Now" explain="How your portfolio is split between assets, by what each one is worth now.">
           {held.length > 0 ? held.map(h => {
             const pct = (h.value / heldTotal) * 100;
             return (
               <div className="m-dist" key={h.symbol}>
-                <span className="m-dist__label"><span className="m-dist__name">{h.name}</span><span className="m-dist__pct">{shareText(pct)}%</span></span>
+                <span className="m-dist__label"><span className="m-dist__name" title={h.name}>{h.name}</span><span className="m-dist__pct">{shareText(pct)}%</span></span>
                 <span>{formatEUR(h.value)}</span>
                 <span className="m-dist__bar"><span className="m-dist__fill" style={{ width: `${Math.max(pct, 1)}%`, background: h.color }} /></span>
               </div>
             );
           }) : <div className="m-empty">Nothing held yet</div>}
-        </div>
+        </ChartCard>
 
-        <div className="m-card">
-          <div className="m-label">Monthly Investments {new Date().getFullYear()}</div>
-          <p className="m-explain">For each month: what you put in (white) next to what those purchases are worth today (green if more, red if less).</p>
+        <ChartCard title="Monthly Investments" period={String(new Date().getFullYear())}
+          explain="For each month: what you put in (white) next to what those purchases are worth today (green if more, red if less).">
           {monthlyData.length > 0 ? (
             <>
-              <div className="m-nw__chart">
-                <ResponsiveContainer width="100%" height={140}>
-                  <BarChart data={monthlyData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-                    <XAxis dataKey="month" tick={AXIS_TICK} axisLine={false} tickLine={false} />
-                    <YAxis hide />
+              <div className="m-chart__draw">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthlyData} margin={{ top: 8, right: 0, left: 4, bottom: 0 }} barGap={2} barCategoryGap="22%">
+                    <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
+                    <XAxis dataKey="month" tick={AXIS_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" height={28} tickMargin={8} />
+                    <YAxis orientation="right" width={52} tick={AXIS_TICK} tickLine={false} axisLine={false} {...axisOf([0, ...monthlyData.flatMap(m => [m.invested, m.value])])} />
                     <Tooltip {...tooltipProps} cursor={{ fill: 'rgba(255,255,255,0.05)' }}
                       formatter={(v, name) => [formatEUR(v), name]} />
-                    <Bar dataKey="invested" name="Invested" fill="#FFFFFF" barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="invested" name="Invested" fill="#FFFFFF" maxBarSize={12} radius={[2, 2, 0, 0]} isAnimationActive={false} />
                     {/* Green when the month is worth more today than what went in, pink when it is worth less. */}
-                    <Bar dataKey="value" name="Current Value" fill={TONE.up} barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={false}>
+                    <Bar dataKey="value" name="Current Value" fill={TONE.up} maxBarSize={12} radius={[2, 2, 0, 0]} isAnimationActive={false}>
                       {monthlyData.map(m => <Cell key={m.month} fill={m.value >= m.invested ? TONE.up : TONE.down} />)}
                     </Bar>
                   </BarChart>
@@ -205,23 +213,22 @@ export default function Charts() {
               </div>
             </>
           ) : <div className="m-empty">No purchases this year yet</div>}
-        </div>
+        </ChartCard>
 
-        <div className="m-card" style={{ gridColumn: '1 / -1' }}>
-          <div className="m-nw__head">
-            <div className="m-label">Average Price vs Market</div>
-            <select className="m-select" aria-label="Asset" value={dcaAsset} onChange={e => setDcaAsset(e.target.value)}>
-              {assets.map(a => <option key={a.symbol} value={a.symbol}>{a.symbol}</option>)}
-            </select>
-          </div>
-          <p className="m-explain">Each point is one of your purchases of this asset. The line is the average price you have paid so far, and the dashed line is today's price: when the dashed line is above it, you are up on this asset.</p>
+        <ChartCard title="Average Price vs Market" period="Every purchase" className="m-chart--full"
+          explain="Each point is one of your purchases of this asset. The line is the average price you have paid so far, and the dashed line is today's price: when the dashed line is above it, you are up on this asset.">
+          <AssetPicker assets={assets} value={dcaAsset} onChange={setDcaAsset} named={false} label="" />
           {dcaData.length > 1 ? (
             <>
-              <div className="m-nw__chart">
-                <ResponsiveContainer width="100%" height={120}>
-                  <LineChart data={dcaData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-                    <XAxis dataKey="n" hide />
-                    <YAxis hide domain={[(min) => min * 0.985, (max) => max * 1.015]} />
+              <div className="m-legend">
+                <span><span className="m-legend__dot" style={{ background: '#FFFFFF' }} />Your Average {formatPrice(lastDca.dca)}</span>
+                <span><span className="m-legend__dot" style={{ background: '#8C8C8C' }} />Market {formatPrice(lastDca.market)}</span>
+              </div>
+              <div className="m-chart__draw m-chart__draw--low">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={dcaData} margin={{ top: 8, right: 0, left: 4, bottom: 0 }}>
+                    <XAxis dataKey="n" tick={AXIS_TICK} tickLine={false} axisLine={false} minTickGap={40} tickFormatter={(n) => `#${n}`} height={28} tickMargin={8} />
+                    <YAxis orientation="right" width={56} tick={AXIS_TICK} tickLine={false} axisLine={false} {...axisOf(dcaData.flatMap(r => [r.dca, r.market]))} />
                     <Tooltip {...tooltipProps} cursor={CURSOR}
                       formatter={(v, name) => [formatPrice(v), name]}
                       labelFormatter={(n) => `Purchase #${n}`} />
@@ -230,13 +237,9 @@ export default function Charts() {
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-              <div className="m-legend">
-                <span><span className="m-legend__dot" style={{ background: '#FFFFFF' }} />Your Average {formatPrice(lastDca.dca)}</span>
-                <span><span className="m-legend__dot" style={{ background: '#8C8C8C' }} />Market {formatPrice(lastDca.market)}</span>
-              </div>
             </>
           ) : <div className="m-empty">Not enough purchases yet</div>}
-        </div>
+        </ChartCard>
       </div>
     </PageLayout>
   );

@@ -51,7 +51,7 @@ export default function AssetBadge({ asset, color = '#8C8C8C', showSymbol = true
     <span className="asset-badge">
       <span
         className="asset-badge__icon"
-        style={err ? { background: `${color}3D`, color: `color-mix(in srgb, ${color} 70%, white)` } : undefined}
+        style={err ? { background: `color-mix(in srgb, ${color} 24%, black)`, color: `color-mix(in srgb, ${color} 70%, white)` } : undefined}
       >
         {!err
           ? <img src={url} alt="" loading="lazy" decoding="async" onError={() => setErr(true)} />

@@ -1,7 +1,7 @@
 /* ================================================================
    WEALTH — foundations
    Tokens, reset, the app frame and the shared controls (buttons, fields,
-   toggles, alerts, sign-in, quick buy). Every m- component lives in
+   toggles, alerts, sign-in, asset chips). Every m- component lives in
    mercury.css, loaded after this file.
 
    One look, written once: exchange-grade black. A pure black page, grey
@@ -74,7 +74,8 @@
 
   /* Frame */
   --sidebar-w: 216px;
-  --topbar-h: 52px;
+  --topbar-h: 52px;          /* phone only */
+  --tabbar-h: 60px;          /* phone only */
 
   /* Shape */
   --radius: 16px;
@@ -146,7 +147,7 @@ button, input, textarea, select { font-family: inherit; }
 .page-layout { display: flex; min-height: 100vh; min-height: 100dvh; background: transparent; }
 .page-content {
   flex: 1; min-width: 0;   /* a wide child must never widen the page */
-  margin-left: var(--sidebar-w); margin-top: var(--topbar-h);
+  margin-left: var(--sidebar-w);
   background: transparent;
 }
 
@@ -165,7 +166,7 @@ body::before {
      the shape goes quieter and narrower so every number keeps its contrast. */
   body::before { width: 100vw; opacity: 0.3; }
 }
-.page-inner { padding: 24px 24px 96px; max-width: 1280px; margin: 0 auto; }   /* 96: the last row clears the quick buy button */
+.page-inner { padding: 32px 32px 56px; max-width: 1280px; margin: 0 auto; }
 .page-inner--md { max-width: 1000px; }
 .page-inner--sm { max-width: 480px; }
 
@@ -174,25 +175,22 @@ body::before {
   position: fixed; left: 0; top: 0; z-index: 100;
   width: var(--sidebar-w); height: 100vh; height: 100dvh;
   display: flex; flex-direction: column;
-  padding: 20px 12px;
+  padding: 24px 12px 16px;
   background: transparent;
   border-right: 1px solid var(--border);
+  overflow-y: auto; overscroll-behavior: contain;   /* in a short window Log Out is still reachable */
 }
-.sidebar__brand { margin-bottom: 28px; padding: 0 6px; }
-.sidebar__logo { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
-.sidebar__title { color: var(--text-1); font-size: 15px; font-weight: 500; }
-.sidebar__nav { flex: 1; margin-top: 6px; }
-.sidebar__section { margin-bottom: 14px; }
-.sidebar__section--apps { margin-top: 14px; }
-.sidebar__section-label { padding: 0 10px; margin-bottom: 4px; font-size: 13px; color: var(--text-2); }
-.sidebar__footer { padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-2); }
-.sidebar__footer-row { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
-.sidebar__footer--nav .nav-item--compact { padding: 7px 10px; margin-bottom: 6px; }
-.sidebar__user { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar__brand { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; padding: 0 8px; }
+.sidebar__title { color: var(--text-1); font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+.sidebar__buy { flex-shrink: 0; height: 44px; margin-bottom: 20px; font-size: 15px; }
+.sidebar__nav { display: flex; flex-direction: column; gap: 2px; }
+.sidebar__more { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 24px; }
+.sidebar__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 12px 10px 0; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-2); }
+.sidebar__user { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sidebar__logout {
-  flex-shrink: 0; padding: 4px 0;
+  flex-shrink: 0; margin: -8px; padding: 12px 8px;
   background: none; border: none; cursor: pointer;
-  font-size: 13px; color: var(--text-2);
+  font: inherit; color: var(--text-2);
   transition: color 120ms var(--ease);
 }
 @media (hover: hover) { .sidebar__logout:hover { color: var(--red); } }
@@ -200,9 +198,9 @@ body::before {
 /* Cross-app link */
 .applink {
   display: flex; align-items: center; gap: 9px;
-  padding: 8px 10px; border-radius: var(--radius-sm);
+  min-height: 42px; margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-sm);
   text-decoration: none;
-  background: var(--bg-elev);
+  background: var(--bg-card);
   transition: background-color 150ms var(--ease), scale 150ms ease-out;
 }
 @media (hover: hover) { .applink:hover { background: var(--bg-hover); } }
@@ -211,52 +209,19 @@ body::before {
 .applink__arrow { margin-left: auto; color: var(--text-2); }
 
 .nav-item {
-  position: relative;
-  display: flex; align-items: center; gap: 9px;
-  padding: 8px 10px; margin-bottom: 1px;
-  border-radius: var(--radius-sm); text-decoration: none; cursor: pointer;
-  font-size: 15px; color: var(--text-2);
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 40px; padding: 8px 10px;
+  background: none; border: 0; border-radius: var(--radius-sm); text-decoration: none; cursor: pointer;
+  font: inherit; font-size: 15px; line-height: 1.4; text-align: left; color: var(--text-2);
   transition: color 120ms var(--ease), background-color 120ms var(--ease);
 }
 @media (hover: hover) { .nav-item:hover { color: var(--text-1); background: var(--bg-card-2); } }
 .nav-item.active { color: var(--text-1); font-weight: 600; background: var(--bg-elev); }
-.nav-item__icon { display: flex; align-items: center; color: inherit; opacity: 0.5; }
-.nav-item.active .nav-item__icon { opacity: 1; }
-.nav-item--accent { color: var(--text-1); }
-.nav-item--accent .nav-item__icon { opacity: 0.9; }
+.nav-item__icon { display: flex; align-items: center; color: inherit; }
+.nav-item__key { margin-left: auto; font: inherit; font-size: 13px; color: var(--text-2); }
 
-/* Topbar */
-.topbar {
-  position: fixed; top: 0; left: var(--sidebar-w); right: 0; z-index: 50;
-  height: var(--topbar-h);
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 24px;
-  background: transparent;
-}
-/* On a computer the bar scrolls away with the page, so the shape runs to the top edge. */
-@media (min-width: 769px) { .topbar { position: absolute; } }
-/* In a short window the sidebar scrolls, or Log Out could not be reached. */
-@media (min-width: 769px) { .sidebar { overflow-y: auto; overscroll-behavior: contain; } }
-.topbar__title { display: none; }
-.topbar__left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.topbar__right { display: flex; align-items: center; gap: 12px; }
-.topbar__username { font-size: 13px; color: var(--text-2); }
-.topbar__menu {
-  position: relative; flex-shrink: 0;
-  display: none; width: 36px; height: 36px; align-items: center; justify-content: center;
-  background: transparent; border: 0; border-radius: 50%;
-  color: var(--text-1); cursor: pointer;
-}
-@media (hover: hover) { .topbar__menu:hover { background: var(--bg-elev); } }
-.nav-backdrop { display: none; }
-
-.cmdk-hint {
-  padding: 2px 7px; border-radius: 4px; cursor: pointer;
-  font-size: 13px; color: var(--text-2);
-  background: var(--bg-elev); border: 0;
-  transition: color 120ms;
-}
-@media (hover: hover) { .cmdk-hint:hover { color: var(--text-1); } }
+/* Phone only: the bar on top (menu, where you are, accounts) and the one under the thumb. */
+.topbar, .tabbar, .nav-backdrop { display: none; }
 
 /* ---------- 5. Surfaces ---------- */
 /* Cards sit flat on the page: a fill one step up, no line. Nothing lit, nothing glowing. */
@@ -275,7 +240,6 @@ body::before {
 .page-head { margin-bottom: 24px; }
 .page-head__title { font-size: 27px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; color: var(--text-1); margin-bottom: 4px; }
 
-.hero-greeting { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
 
 /* Numbers: sign and currency as one affix, cents a step quieter */
 .num__affix--suf { margin-left: 0.16em; }
@@ -284,17 +248,10 @@ body::before {
 .overflow-auto { overflow-x: auto; }
 
 /* ---------- 6. Table (market overview) ---------- */
-.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.data-table th {
-  padding: 8px 16px; text-align: left;
-  font-size: 13px; font-weight: 500; color: var(--text-2);
-  border-bottom: 1px solid var(--border);
-}
-.data-table td { padding: 11px 16px; font-size: 14px; color: var(--text-1); }
-.data-table .text-right { text-align: right; }
-.data-table tbody tr { border-bottom: 1px solid var(--border); transition: background-color 120ms; }
-.data-table tbody tr:last-child { border-bottom: 0; }
-@media (hover: hover) { .data-table tbody tr:hover { background: rgba(255,255,255,0.02); } }
+.data-table { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--text-1); }
+.data-table th { padding: 8px 0 8px 16px; text-align: right; font-size: 13px; font-weight: 400; color: var(--text-2); }
+.data-table td { padding: 11px 0 11px 16px; text-align: right; white-space: nowrap; border-top: 1px solid var(--border); }
+.data-table :is(th, td):first-child { padding-left: 0; text-align: left; }
 
 /* ---------- 7. Forms ---------- */
 .form-group { margin-bottom: 16px; }
@@ -324,8 +281,7 @@ select.form-input {
   background-position: right 18px center; background-repeat: no-repeat;
 }
 select.form-input option { background: var(--bg-elev); color: var(--text-1); }
-/* Computer only: the calendar and clock buttons were black on dark grey. */
-@media (min-width: 769px) { .form-input[type="date"], .form-input[type="time"] { color-scheme: dark; } }
+.form-input[type="date"], .form-input[type="time"] { color-scheme: dark; }   /* or their buttons are black on dark grey */
 .form-hint { margin-top: 6px; font-size: 13px; color: var(--text-2); }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
 
@@ -381,7 +337,8 @@ select.form-input option { background: var(--bg-elev); color: var(--text-1); }
   font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
   transition: background-color 120ms var(--ease), border-color 120ms var(--ease), color 120ms var(--ease), scale 150ms ease-out;
 }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn:not(.btn--sm) { min-height: 40px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn--primary { background: var(--accent); color: var(--on-accent); }
 @media (hover: hover) { .btn--primary:not(:disabled):hover { background: var(--accent-hover); } }
 .btn--danger { background: var(--red-bg); color: var(--red); }
@@ -437,6 +394,7 @@ select.form-input option { background: var(--bg-elev); color: var(--text-1); }
   min-height: 100vh; min-height: 100dvh; padding: 24px;
   background: transparent;
 }
+.req-list { list-style: none; }
 .auth-card {
   width: 100%; max-width: 384px; padding: 32px 28px; text-align: center;
   background: var(--bg-card); border: 0; border-radius: 20px;
@@ -454,44 +412,7 @@ select.form-input option { background: var(--bg-elev); color: var(--text-1); }
 .loading-text { font-size: 14px; font-weight: 500; color: var(--text-2); }
 .loading-error { font-size: 14px; color: var(--red); }
 
-/* ---------- 11. Quick buy (FAB + its dialog) ---------- */
-.fab {
-  position: fixed; right: 24px; bottom: 24px; z-index: 200;
-  display: flex; align-items: center; justify-content: center;
-  width: 56px; height: 56px; border: none; border-radius: 50%; cursor: pointer;
-  background: var(--accent); color: var(--on-accent);
-  box-shadow: 0 0 0 1px rgba(0,0,0,0.5), 0 10px 28px rgba(0,0,0,0.7);
-  transition: background-color 150ms var(--ease), scale 150ms ease-out;
-}
-@media (hover: hover) { .fab:hover { background: var(--accent-hover); } }
-
-.fab-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.7); animation: fadeIn 180ms var(--ease) both; }
-.fab-modal {
-  position: fixed; right: 24px; bottom: 24px; z-index: 310;
-  width: 440px; max-width: calc(100vw - 48px);
-  max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px);
-  overflow-y: auto; overscroll-behavior: contain;
-  padding: 24px;
-  background: var(--bg-card); border: 0; border-radius: 24px;
-  box-shadow: var(--elev-float);
-  animation: fabModalIn 300ms ease-out both;
-}
-@keyframes fabModalIn {
-  from { opacity: 0; transform: translateY(12px); filter: blur(4px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
-}
-.fab-modal__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-.fab-modal__eyebrow { margin-bottom: 2px; font-size: 13px; color: var(--text-2); }
-.fab-modal__title { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--text-1); }
-.fab-modal__close {
-  position: relative; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
-  background: var(--bg-elev); border: 0; color: var(--text-1);
-  transition: background-color 120ms;
-}
-.fab-modal__close::after { content: ''; position: absolute; inset: -4px; }
-@media (hover: hover) { .fab-modal__close:hover { background: var(--bg-hover); } }
+/* ---------- 11. Asset chips ---------- */
 .fab-assets { display: flex; flex-wrap: wrap; gap: 8px; }
 .fab-asset-chip {
   display: inline-flex; align-items: center;
@@ -502,40 +423,51 @@ select.form-input option { background: var(--bg-elev); color: var(--text-1); }
 .fab-asset-chip .asset-badge__icon { width: 28px; height: 28px; }
 @media (hover: hover) { .fab-asset-chip:not(.active):hover { background: var(--bg-hover); } }
 .fab-asset-chip.active { background: var(--accent); color: var(--on-accent); }
-.fab-price-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  min-height: 52px; margin-bottom: 16px; padding: 10px 16px;
-  background: var(--bg-elev); border: 0; border-radius: var(--radius-field);
-}
-.fab-price-display { font-size: 15px; font-weight: 600; color: var(--text-1); white-space: nowrap; }
-.fab-price-display__alt { color: var(--text-2); font-weight: 400; }
-.fab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-bottom: 0; }
-.fab-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
-.fab-actions .btn { height: 52px; padding: 0 24px; font-size: 16px; }
 
 /* ---------- 12. Phones ---------- */
 @media (max-width: 768px) {
-  .sidebar { background: var(--bg); transform: translateX(-100%); transition: transform 260ms var(--ease); }
-  .sidebar--open { transform: translateX(0); box-shadow: var(--elev-3); }
+  .sidebar { background: var(--bg); transform: translateX(-100%); visibility: hidden; transition: transform 260ms var(--ease), visibility 0s 260ms; }
+  .sidebar--open { transform: translateX(0); visibility: visible; box-shadow: var(--elev-3); transition: transform 260ms var(--ease), visibility 0s; }
+  .sidebar .nav-item, .applink { min-height: 44px; }
+  .nav-item--find { display: none; }   /* a keyboard search has no use here */
   .nav-backdrop {
     display: block; position: fixed; inset: 0; z-index: 95;
     background: rgba(0,0,0,0.7);
     animation: fadeIn 180ms var(--ease) both;
   }
-  .page-content { margin-left: 0; }
-  .page-inner { padding: 16px 16px 96px; }
-  .topbar { left: 0; padding: 0 16px; background: var(--bg); }
-  .topbar__menu { display: inline-flex; }
-  .topbar__username, .cmdk-hint { display: none; }
-  .fab { right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); }
-  /* On a phone the quick buy rises as a sheet from the bottom edge. */
-  .fab-modal {
-    left: 0; right: 0; bottom: 0; width: 100%; max-width: none; max-height: calc(100dvh - 48px);
-    padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
-    border-radius: 24px 24px 0 0;
+  .page-content { margin-left: 0; padding-top: var(--topbar-h); }
+  .page-inner { padding: 12px 16px calc(var(--tabbar-h) + 32px + env(safe-area-inset-bottom)); }
+
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: var(--topbar-h);
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; padding: 0 8px;
+    background: var(--bg);
   }
-  .fab-actions .btn { flex: 1 1 0; padding: 0 16px; }
-  .fab-actions .btn--primary { flex-grow: 2; }
+  .topbar__title { text-align: center; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch;
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom);
+    background: #0B0B0B; border-top: 1px solid var(--border);
+  }
+  .tabbar__tab {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 12px; font-weight: 500; line-height: 1.2; color: var(--text-2); text-decoration: none; border-radius: 12px;
+  }
+  .tabbar__tab.is-active { color: var(--text-1); font-weight: 600; }
+  .tabbar__buy { display: flex; align-items: center; justify-content: center; padding: 0; background: none; border: 0; border-radius: 12px; cursor: pointer; color: var(--on-accent); }
+  .tabbar__buy > span { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; background: var(--accent); transition: scale 150ms ease-out; }
+  .tabbar :focus-visible { outline-offset: -3px; }
+}
+@media (max-width: 640px) {
+  /* Each asset becomes a small block: its name, then the figures two by two. */
+  .data-table thead { display: none; }
+  .data-table, .data-table tbody { display: block; }
+  .data-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; padding: 14px 0; border-top: 1px solid var(--border); }
+  .data-table td { display: flex; justify-content: space-between; padding: 2px 0; border: 0; }
+  .data-table td:first-child { grid-column: 1 / -1; margin-bottom: 4px; }
+  .data-table td[data-label]::before { content: attr(data-label); color: var(--text-2); }
 }
 @media (max-width: 640px) {
   .form-input { font-size: 17px; }
@@ -551,5 +483,4 @@ select.form-input option { background: var(--bg-elev); color: var(--text-1); }
     scroll-behavior: auto !important;
   }
   @keyframes fadeUp { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes fabModalIn { from { opacity: 0; } to { opacity: 1; } }
 }

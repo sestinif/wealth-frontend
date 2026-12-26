@@ -39,38 +39,40 @@ export default function SetupPage({ onComplete }) {
     } finally { setLoading(false); }
   };
 
+  const field = (id, label, type, value, set, complete, extra = '') => (
+    <div className="form-group">
+      <label className="form-label" htmlFor={id}>{label}</label>
+      <input id={id} type={type} className={`form-input ${extra}`} value={value} required autoComplete={complete} onChange={e => set(e.target.value)} />
+    </div>
+  );
+
+  // Same page as the sign-in: whoever lands here already knows where they are.
   return (
     <div className="auth-wrapper">
-      <div className="auth-card">
-        <div className="auth-logo"><BrandMark size={52} /></div>
-        <h1 className="auth-title">Wealth</h1>
-        <p className="auth-subtitle">Create Your Account</p>
+      <div className="auth-col">
+        <header className="auth-head">
+          <BrandMark size={48} className="auth-mark" />
+          <h1 className="auth-title">Wealth</h1>
+          <p className="auth-subtitle">Create your account</p>
+        </header>
 
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <input type="text" className="form-input form-input--lg" placeholder="Username" value={username} onChange={e => setUsername(e.target.value)} />
-          </div>
-          <div className="form-group">
-            <input type="email" className="form-input form-input--lg form-input--lower" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />
-          </div>
-          <div className="form-group">
-            <input type="password" className="form-input form-input--lg" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} />
-          </div>
-          <div className="form-group">
-            <input type="password" className="form-input form-input--lg" placeholder="Confirm Password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
-          </div>
+        <form className="auth-card" onSubmit={handleSubmit}>
+          {field('setup-username', 'Username', 'text', username, setUsername, 'username')}
+          {field('setup-email', 'Email', 'email', email, setEmail, 'email', 'form-input--lower')}
+          {field('setup-password', 'Password', 'password', password, setPassword, 'new-password')}
+          {field('setup-confirm', 'Confirm Password', 'password', confirmPassword, setConfirmPassword, 'new-password')}
 
-          <div className="req-list">
-            {requirements.map((req, i) => (
-              <div key={i} className={`req-item ${req.met ? 'req-item--met' : 'req-item--unmet'}`}>
-                <Icon name={req.met ? 'check' : 'circle'} size={13} strokeWidth={req.met ? 2.5 : 2} /> {req.text}
-              </div>
+          <ul className="req-list" aria-label="Password rules">
+            {requirements.map(req => (
+              <li key={req.text} className={`req-item ${req.met ? 'req-item--met' : 'req-item--unmet'}`}>
+                <Icon name={req.met ? 'check' : 'circle'} size={14} />{req.text}
+              </li>
             ))}
-          </div>
+          </ul>
 
-          <AlertMessage type="error" message={error} />
+          <div role="alert"><AlertMessage type="error" message={error} /></div>
 
-          <button type="submit" className="btn btn--primary btn--full btn--lg" disabled={loading || !allMet} style={{ opacity: allMet && !loading ? 1 : 0.5 }}>
+          <button type="submit" className="btn btn--primary btn--full btn--lg" disabled={loading || !allMet}>
             {loading ? 'Creating…' : 'Create Account'}
           </button>
         </form>

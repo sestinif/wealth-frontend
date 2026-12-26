@@ -5,51 +5,26 @@ export function Skel({ w = '100%', h = 12, r = 6, style = {} }) {
   return <span className="skeleton skel" style={{ width: w, height: h, borderRadius: r, ...style }} />;
 }
 
-// Mirrors the new Dashboard (title, two blocks, a row of figures, a list)
-// so the load feels instant and intentional.
+// Same places and heights as the Dashboard, so nothing jumps when the figures arrive.
 export function DashboardSkeleton() {
   return (
-    <>
-      <div style={{ marginBottom: 20 }}>
-        <Skel w={200} h={24} />
-      </div>
-
-      <div className="m-top">
-        <Skel h={220} r={12} />
-        <Skel h={220} r={12} />
-      </div>
-
-      <div style={{ display: 'flex', gap: 24, padding: '20px 0' }}>
-        {[0, 1, 2].map(i => <Skel key={i} w={90} h={14} />)}
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {[0, 1, 2, 3, 4].map(i => <Skel key={i} h={44} r={8} />)}
-      </div>
-    </>
+    <div aria-busy="true" aria-label="Loading">
+      <div className="m-head"><Skel w={240} h={34} /><Skel w={110} h={36} r={18} /></div>
+      <div className="m-top"><Skel h={356} r={16} /><Skel h={356} r={16} /></div>
+      <div className="m-h2row"><Skel w={120} h={20} /></div>
+      <Skel h={112} r={16} />
+      <div className="m-skel-rows">{[0, 1, 2, 3, 4].map(i => <Skel key={i} h={40} r={10} />)}</div>
+    </div>
   );
 }
 
-// Generic page skeleton for the secondary pages (Reports, Diary, Settings…).
+// The other pages: a title, a figure, a list.
 export function PageSkeleton({ rows = 5 }) {
   return (
-    <>
-      <div className="hero-greeting" style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-          <Skel w={200} h={20} />
-          <Skel w={260} h={12} />
-        </div>
-      </div>
-      <div className="card">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {Array.from({ length: rows }).map((_, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Skel w={`${40 + (i % 3) * 12}%`} h={12} />
-              <Skel w={70} h={12} />
-            </div>
-          ))}
-        </div>
-      </div>
-    </>
+    <div aria-busy="true" aria-label="Loading">
+      <div className="m-head"><Skel w={180} h={34} /></div>
+      <Skel w={220} h={44} />
+      <div className="m-skel-rows">{Array.from({ length: rows }).map((_, i) => <Skel key={i} h={40} r={10} />)}</div>
+    </div>
   );
 }

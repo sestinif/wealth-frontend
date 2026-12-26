@@ -5,6 +5,7 @@ import { useToast } from '../components/Toast';
 import { PageSkeleton } from '../components/Skeleton';
 import { api } from '../api.js';
 import DiaryView from './DiaryView';
+import PageFailed from '../components/PageFailed';
 import { restoredBalance, withSaved } from '../utils/purchase';
 import { formatEUR, formatUSD } from '../utils/format';
 
@@ -85,7 +86,7 @@ export default function Diary() {
   };
 
   if (loading) return <PageLayout title="Diary" username="" size="md"><PageSkeleton rows={6} /></PageLayout>;
-  if (!user) return <div className="loading-screen"><div className="loading-error">Failed to load</div></div>;
+  if (!user) return <PageFailed title="Diary" size="md" onRetry={() => { setLoading(true); fetchData(); }} />;
 
   return (
     <PageLayout title="Diary" username={user.username} size="md">

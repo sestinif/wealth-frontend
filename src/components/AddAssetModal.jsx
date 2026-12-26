@@ -5,6 +5,7 @@ import Icon from './Icon';
 import Segmented from './Segmented';
 import Avatar from './Avatar';
 import EmptyState from './EmptyState';
+import OwnMoney from './OwnMoney';
 import { formatUSD, formatPrice } from '../utils/format';
 import { noAutofill } from '../utils/noAutofill';
 
@@ -98,7 +99,7 @@ export default function AddAssetModal({ existingAssets, onClose, onAdded }) {
                     </span>
                   </span>
                   <span className="m-setrow__price">
-                    {r.price_usd ? formatPrice(r.price_usd, 'USD') : r.price_eur ? formatPrice(r.price_eur) : '—'}
+                    {r.price_usd ? <OwnMoney currency="USD" text={formatPrice(r.price_usd, 'USD')} /> : r.price_eur ? formatPrice(r.price_eur) : '—'}
                   </span>
                   <button className="btn btn--primary btn--sm" disabled={adding === r.symbol} onClick={() => handleAdd(r)}>
                     {adding === r.symbol ? '…' : 'Add'}

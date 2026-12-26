@@ -91,6 +91,7 @@ export function portfolioSeries30d(purchases = [], prices = {}, assets = [], tod
 export const PERIODS = [
   ['1W', 7, 'last 7 days'],
   ['1M', 30, 'last 30 days'],
+  ['3M', 90, 'last 3 months'],
   ['1Y', 365, 'last year'],
   ['All', 100000, 'all time'],
 ];
@@ -111,4 +112,19 @@ export function periodSeries(history = [], fallback = [], period = '1M', today =
     deltaPct: first > 0 ? ((last - first) / first) * 100 : 0,
     label: usingHistory ? label : 'portfolio, last 30 days',
   };
+}
+
+// Where the change of a period came from: investments, cash, dry powder. Same saved days that
+// periodSeries compares, so the three always add up to its delta. Null when the days do not hold
+// their parts (no split is better than a wrong one).
+export function changeByPart(history = [], period = '1M', today = new Date()) {
+  const [, days] = PERIODS.find(p => p[0] === period) || PERIODS[1];
+  const cutoff = new Date(today); cutoff.setDate(cutoff.getDate() - days);
+  const rows = history.filter(h => h.date >= localDay(cutoff));
+  const a = rows.find(h => h.total > 0);
+  const b = rows[rows.length - 1];
+  if (rows.length < 2 || !a) return null;
+  const diff = (k) => (Number(b[k]) || 0) - (Number(a[k]) || 0);
+  const parts = { portfolio: diff('portfolio'), cash: diff('cash'), dry: diff('dry') };
+  return Math.abs(parts.portfolio + parts.cash + parts.dry - diff('total')) < 1 ? parts : null;
 }

@@ -4,6 +4,10 @@ import React from 'react';
 // Using one source for every glyph is what reads as "designed", not homemade.
 const PATHS = {
   chevron: <polyline points="6 9 12 15 18 9" />,
+  chevronUp: <polyline points="6 15 12 9 18 15" />,
+  left: <polyline points="15 6 9 12 15 18" />,
+  right: <polyline points="9 6 15 12 9 18" />,
+  arrow: <><line x1="5" y1="12" x2="19" y2="12" /><polyline points="13 6 19 12 13 18" /></>,
   refresh: <><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 4 21 9 16 9" /></>,
   x: <><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></>,
   plus: <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>,

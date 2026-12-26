@@ -6,7 +6,10 @@ import Icon from './Icon';
 // Phone (≤640px): sheet rising from the bottom. Desktop: panel on the right.
 // Closes on backdrop tap, Esc, or dragging the handle down.
 // `view` names what is inside when one sheet shows more than one thing (a list, then a form).
-export default function DetailSheet({ open, onClose, avatar, title, subtitle, amount, chart, rows = [], danger, edit, view, children }) {
+// `nav` ({ prev, next }) steps to the row above or below without closing: arrows in the head, or ↑ ↓.
+// `size="wide"` gives a chart room and sets the rows two by two on a computer.
+// `focus` is the field that takes the cursor when the sheet opens.
+export default function DetailSheet({ open, onClose, avatar, title, subtitle, amount, chart, rows = [], danger, edit, view, nav, size, focus, children }) {
   const sheetRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -16,6 +19,8 @@ export default function DetailSheet({ open, onClose, avatar, title, subtitle, am
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
   const armedAt = useRef(0);
+  const navRef = useRef(nav);
+  navRef.current = nav;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -23,11 +28,22 @@ export default function DetailSheet({ open, onClose, avatar, title, subtitle, am
     setOffset(0);
     setBusy(false);
     const previous = document.activeElement;
-    const onKey = (e) => { if (e.key === 'Escape') closeRef.current(); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') closeRef.current();
+      // Tab stays inside the sheet: what is behind it is dimmed and out of reach.
+      if (e.key === 'Tab' && sheetRef.current) {
+        const stops = [...sheetRef.current.querySelectorAll('button, a[href], input, select, textarea')].filter(n => !n.disabled && n.offsetParent);
+        const [first, last] = [stops[0], stops[stops.length - 1]];
+        const out = !sheetRef.current.contains(document.activeElement) || document.activeElement === sheetRef.current;
+        if (e.shiftKey ? (document.activeElement === first || out) : document.activeElement === last) { e.preventDefault(); (e.shiftKey ? last : first)?.focus(); }
+      }
+      const step = e.key === 'ArrowUp' ? navRef.current?.prev : e.key === 'ArrowDown' ? navRef.current?.next : null;
+      if (step && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); step(); }
+    };
     document.addEventListener('keydown', onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    sheetRef.current?.focus();
+    (focus?.current || sheetRef.current)?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
@@ -76,7 +92,7 @@ export default function DetailSheet({ open, onClose, avatar, title, subtitle, am
     <div className="m-sheet__backdrop"
       onMouseDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
       onClick={() => { if (pressedOutside.current) closeRef.current(); }}>
-      <div ref={sheetRef} className="m-sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
+      <div ref={sheetRef} className={`m-sheet ${size === 'wide' ? 'm-sheet--wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
         style={offset ? { transform: `translateY(${offset}px)` } : undefined}
         onClick={(e) => e.stopPropagation()}>
         <div className="m-sheet__top" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
@@ -87,6 +103,12 @@ export default function DetailSheet({ open, onClose, avatar, title, subtitle, am
               <div className="m-sheet__title">{title}</div>
               {subtitle && <div className="m-sheet__subtitle">{subtitle}</div>}
             </div>
+            {nav && (
+              <div className="m-sheet__nav">
+                <button type="button" className="m-topbtn" aria-label="Previous" disabled={!nav.prev} onClick={nav.prev || undefined}><Icon name="chevronUp" size={16} /></button>
+                <button type="button" className="m-topbtn" aria-label="Next" disabled={!nav.next} onClick={nav.next || undefined}><Icon name="chevron" size={16} /></button>
+              </div>
+            )}
             <button type="button" className="m-sheet__close" aria-label="Close" onClick={() => closeRef.current()}>
               <Icon name="x" size={16} />
             </button>

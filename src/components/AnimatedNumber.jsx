@@ -32,6 +32,9 @@ export default function AnimatedNumber({ value, prefix = '', suffix = '', durati
       flashTimer.current = setTimeout(() => setFlash(''), 700);
     }
 
+    // Whoever asked for less motion gets the figure at once.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setDisplay(end); prevValue.current = end; return undefined; }
+
     const startTime = performance.now();
     const animate = (now) => {
       const elapsed = now - startTime;

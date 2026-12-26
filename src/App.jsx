@@ -4,7 +4,7 @@ import { getToken, setToken, removeToken, api } from './api.js';
 import { ToastProvider } from './components/Toast';
 import CommandPalette from './components/CommandPalette';
 import BrandMark from './components/BrandMark';
-import QuickBuyFAB from './components/QuickBuyFAB';
+import QuickBuy from './components/QuickBuy';
 import LoginPage from './pages/LoginPage';
 import SetupPage from './pages/SetupPage';
 import Dashboard from './pages/Dashboard';
@@ -77,7 +77,7 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         {isAuthenticated && <CommandPalette />}
-        {isAuthenticated && <QuickBuyFAB />}
+        {isAuthenticated && <QuickBuy />}
         <Routes>
           <Route path="/setup" element={setupRequired ? <SetupPage onComplete={handleSetupComplete} /> : <Navigate to="/login" replace />} />
           <Route path="/login" element={!isAuthenticated ? <LoginPage onLogin={handleLogin} /> : <Navigate to="/dashboard" replace />} />
