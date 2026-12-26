@@ -129,12 +129,14 @@ export default function Charts() {
 
       <ChartCard title="Portfolio Value"
         period={<RangePick options={PERIOD_KEYS} value={period} onChange={of('value').setRange} from={series[0]?.date} to={series[series.length - 1]?.date} label="Portfolio Value, period" />}
-        explain="What everything you hold is worth, day by day. The change leaves out the money you add, so it only shows what prices did.">
+        explain="What everything you hold is worth, day by day. The change leaves out the money you add, so it only shows what prices did. The return gives every day the same weight, however much you had invested: it can fall while you are up in euros.">
         <div className="m-chart__fig"><Money value={lastValue} /></div>
         {series.length > 1 ? (
           <>
             <div className="m-nw__delta">
-              <span className={`m-chip ${trend.delta >= 0 ? 'm-chip--up' : 'm-chip--down'}`}>{signedEUR(trend.delta)} · {pctText(trend.deltaPct)}</span>
+              {/* Two different measures, so two chips, each in its own colour: together they read «+€357 · −8.3%», all green. */}
+              <span className={`m-chip ${trend.delta >= 0 ? 'm-chip--up' : 'm-chip--down'}`}>{signedEUR(trend.delta)}</span>
+              <span className={`m-chip ${trend.deltaPct >= 0 ? 'm-chip--up' : 'm-chip--down'}`}>{pctText(trend.deltaPct)} return</span>
               <span>{trend.label}</span>
             </div>
             <div className="m-chart__draw">
